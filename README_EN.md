@@ -31,7 +31,7 @@ Codex Usage View answers these questions by parsing the logs already stored on y
 | Projects | Group by Codex working directory (`cwd`); click a project to drill into models, dates and sessions |
 | Models | Separate usage and cost by model, including sessions with model changes |
 | Dates | Attribute usage to the event's local calendar date, or to individual hours for single-day charts |
-| Date ranges | Today, last 7/30/90/365 days, all time, or a custom inclusive start/end date |
+| Date ranges | Today, a specific calendar day, last 7/30/90/365 days, all time, or a custom inclusive start/end date |
 | Sessions | Search and inspect individual conversations, with per-model/date breakdown |
 | API-equivalent cost | Separate input, cached-input and output rates; a color-coded cost trend and explicit warnings for unknown prices |
 | Pricing | Bundled OpenAI Standard API prices for selected model IDs, optional LiteLLM sync, manual overrides |
@@ -84,6 +84,16 @@ node src/server.mjs --hide-titles
 ~~~
 
 If Codex CLI, Codex App, and/or WSL use different data directories, point the scanner to the actual directory you want to analyze.
+
+## v0.6.1: Pick a specific calendar day
+
+The **Time range** dropdown now has a separate **Specific day (指定某一天)** option. Choosing it reveals just one native date picker, prefilled with the computer's current local date on first use. You may choose any valid calendar date without setting two range endpoints.
+
+- Both Token usage and API-equivalent cost charts switch to 24 local-hour bars, and the hourly detail table remains available.
+- Overview metrics, projects, models, sessions and CSV export follow the selected day.
+- Invalid or empty dates display an error and disable export rather than silently showing all-time usage; days with no data still show empty hourly charts.
+- Your specific-day choice and custom start/end dates are maintained separately when switching between modes.
+- This is a frontend-only feature: no token-accounting changes, cache migration, network requests or new dependencies.
 
 ## v0.6.0: Fork identity and event-level segment reconciliation
 
@@ -267,7 +277,7 @@ Stop the app, run `git pull origin main`, and start it again. ZIP users can down
 - [ ] Signed Windows native installer
 - [ ] Optional dark theme and localization
 
-The project is at **v0.6.0 (early release)**. It should not be treated as a financial accounting system or a definitive subscription usage record.
+The project is at **v0.6.1 (early release)**. It should not be treated as a financial accounting system or a definitive subscription usage record.
 
 ## Contributing, license, credits
 

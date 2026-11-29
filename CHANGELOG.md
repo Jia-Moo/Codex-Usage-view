@@ -2,6 +2,19 @@
 
 All notable changes are documented here. Versions follow the version in `package.json`.
 
+## [0.6.1] — 2026-11-29
+
+### Added / 新增
+
+- A dedicated **Specify one day** option in the Time range dropdown, with a single native date picker.
+- Consistent single-day filtering across metrics, 24-hour Token/cost trends, hourly detail and CSV export.
+- Invalid-date handling and independent persistence of single-day versus custom-range controls.
+- Automated regression tests for day selection, cross-mode switches, empty days and invalid dates.
+
+### Scope
+
+Frontend only: no changes to token calculation, on-disk index format or outbound connections.
+
 ## [0.6.0] — 2026-11-29
 
 ### Critical accuracy fixes

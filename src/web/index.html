@@ -27,7 +27,7 @@
       <div class="sidebar-foot">
         <div class="private-note"><span class="status-led"></span> 本机私有分析</div>
         <p>仅解析本地 Codex 会话日志，不读取 auth.json，不上传会话记录。</p>
-        <small>Open source · MIT · v0.6.0</small>
+        <small>Open source · MIT · v0.6.1</small>
       </div>
     </aside>
     <main class="main">
@@ -44,10 +44,14 @@
         </div>
       </header>
       <section class="filterbar" aria-label="筛选条件">
-        <label>时间范围<select id="days"><option value="today">今天</option><option value="7">最近 7 天</option><option value="30" selected>最近 30 天</option><option value="90">最近 90 天</option><option value="365">最近 365 天</option><option value="all">全部时间</option><option value="custom">自定义时间范围</option></select></label>
+        <label>时间范围<select id="days"><option value="today">今天</option><option value="7">最近 7 天</option><option value="30" selected>最近 30 天</option><option value="90">最近 90 天</option><option value="365">最近 365 天</option><option value="all">全部时间</option><option value="single">指定某一天</option><option value="custom">自定义时间范围</option></select></label>
         <label>项目<select id="project"><option value="all">所有项目</option></select></label>
         <label>模型<select id="model"><option value="all">所有模型</option></select></label>
         <label class="search-control">搜索会话 / 项目<input id="search" type="search" placeholder="项目名、模型或对话标题" autocomplete="off"></label>
+      </section>
+      <section id="single-range" class="custom-range hidden" aria-label="指定单日日期">
+        <label for="single-date">选择日期<input type="date" id="single-date" autocomplete="off"></label>
+        <span id="single-hint" class="range-hint" role="status">只统计选定当天（本地日期），趋势图自动按 24 小时展示。</span>
       </section>
       <section id="custom-range" class="custom-range hidden" aria-label="自定义日期区间">
         <label for="date-start">开始日期<input type="date" id="date-start" autocomplete="off"></label>

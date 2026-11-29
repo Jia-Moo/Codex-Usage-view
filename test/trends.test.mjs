@@ -66,7 +66,7 @@ async function boot() {
     }],
   };
   const ids = ["refresh", "export", "notice", "metrics", "content", "subtitle", "refresh-stamp",
-    "project", "model", "days", "search", "page-title", "details", "custom-range", "date-start", "date-end", "range-hint"];
+    "project", "model", "days", "search", "page-title", "details", "custom-range", "date-start", "date-end", "range-hint", "single-range", "single-date", "single-hint"];
   const els = Object.fromEntries(ids.map(id => [id, element()]));
   els.project.value = "all"; els.model.value = "all"; els.days.value = "30";
   const nav = ["overview", "projects", "models", "sessions", "pricing"].map(page => {
@@ -360,4 +360,72 @@ test("background rerenders keep manual history positions while right-aligned cha
   runInContext('state.page = "models"; render()', context);
   runInContext('state.page = "overview"; render()', context);
   assert.equal(scrolls[1].scrollLeft, 760);
+});
+
+
+test("selecting a custom single calendar day shows one picker, 24 hourly columns, and day-only totals", async () => {
+  const { els, context, today, yesterday } = await boot();
+  const html = await readFile(join(root, "src", "web", "index.html"), "utf8");
+  assert.match(html, /<option value="single">指定某一天<\/option>/);
+  assert.match(html, /id="single-range"/);
+  assert.match(html, /type="date" id="single-date"/);
+
+  // Opening the mode defaults to today, while hiding the start/end range.
+  els.days.callbacks.get("change")({ target: { value: "single" } });
+  assert.equal(runInContext("state.singleDate", context), today);
+  assert.equal(els["single-date"].value, today);
+  assert.equal(els["single-range"].classList.contains("hidden"), false);
+  assert.equal(els["custom-range"].classList.contains("hidden"), true);
+  assert.equal(runInContext("dateBounds().start", context), today);
+  assert.equal(runInContext("dateBounds().end", context), today);
+  assert.equal(runInContext("timeline(filtered()).granularity", context), "hour");
+  assert.equal(runInContext("timeline(filtered()).buckets.length", context), 24);
+  assert.match(els.content.innerHTML, /逐小时明细/);
+  assert.match(els.content.innerHTML, /API 等效费用趋势/);
+  assert.equal(runInContext("filtered().reduce((n, r) => n + count(r.usage), 0)", context), 450);
+  assert.equal(els.export.disabled, false);
+
+  // Pick another valid day: both date boundaries switch together.
+  const keyBefore = runInContext("trendViewKey()", context);
+  els["single-date"].callbacks.get("change")({ target: { value: yesterday } });
+  assert.equal(runInContext("dateBounds().start", context), yesterday);
+  assert.equal(runInContext("dateBounds().end", context), yesterday);
+  assert.notEqual(runInContext("trendViewKey()", context), keyBefore);
+  assert.equal(runInContext("timeline(filtered()).buckets.length", context), 24);
+  assert.equal(runInContext("filtered().reduce((n, r) => n + count(r.usage), 0)", context), 90);
+  assert.equal(runInContext("timeline(filtered()).buckets[8].tokens", context), 90);
+  assert.equal(runInContext("timeline(filtered()).buckets[12].tokens", context), 0);
+  assert.equal(els.export.disabled, false);
+
+  // Switching modes retains the selected day without mutating the range.
+  els.days.callbacks.get("change")({ target: { value: "custom" } });
+  assert.equal(els["single-range"].classList.contains("hidden"), true);
+  assert.equal(els["custom-range"].classList.contains("hidden"), false);
+  els.days.callbacks.get("change")({ target: { value: "single" } });
+  assert.equal(els["single-date"].value, yesterday);
+});
+
+test("invalid custom single day shows an error and does not leak all-time data into the dashboard", async () => {
+  const { els, context } = await boot();
+  els.days.callbacks.get("change")({ target: { value: "single" } });
+  const onDay = els["single-date"].callbacks.get("change");
+  onDay({ target: { value: "" } });
+  assert.equal(runInContext("dateBounds().invalid", context), true);
+  assert.equal(runInContext("filtered().length", context), 0);
+  assert.equal(els.export.disabled, true);
+  assert.match(els["single-hint"].textContent, /有效的日期/);
+  assert.equal(els["single-hint"].classList.contains("invalid"), true);
+  onDay({ target: { value: "2025-02-29" } });
+  assert.equal(runInContext("dateBounds().invalid", context), true);
+  onDay({ target: { value: "2024-02-29" } });
+  assert.equal(runInContext("dateBounds().invalid", context), undefined);
+  assert.equal(els.export.disabled, false);
+  assert.equal(runInContext("dateBounds().start", context), "2024-02-29");
+  assert.equal(runInContext("dateBounds().end", context), "2024-02-29");
+  // No records on that day: still render 24 empty hours.
+  assert.equal(runInContext("timeline(filtered()).buckets.length", context), 24);
+  assert.match(els.content.innerHTML, /逐小时明细/);
+  els.days.callbacks.get("change")({ target: { value: "all" } });
+  assert.equal(els["single-range"].classList.contains("hidden"), true);
+  assert.equal(runInContext("filtered().length", context), 4);
 });

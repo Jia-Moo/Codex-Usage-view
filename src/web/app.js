@@ -1,6 +1,6 @@
 const token = document.querySelector('meta[name="local-token"]').content;
 const $ = id => document.getElementById(id);
-const state = { report: null, prices: null, page: "overview", days: "30", customStart: "", customEnd: "", project: "all", model: "all", search: "", projectDetail: null, modelColors: new Map(), trendData: null, trendActiveModel: null, activeTrendTarget: null, pinnedTrendElement: null, trendScrollKey: null, loading: false };
+const state = { report: null, prices: null, page: "overview", days: "30", customStart: "", customEnd: "", singleDate: "", project: "all", model: "all", search: "", projectDetail: null, modelColors: new Map(), trendData: null, trendActiveModel: null, activeTrendTarget: null, pinnedTrendElement: null, trendScrollKey: null, loading: false };
 const heading = { overview: "使用情况总览", projects: "项目分析", models: "模型分析", sessions: "会话明细", pricing: "API 等效价格" };
 const fields = ["input", "cached", "output", "reasoning"];
 
@@ -50,6 +50,12 @@ function dateBounds() {
     const today = localDate(new Date());
     return { start: today, end: today };
   }
+  if (state.days === "single") {
+    if (!validLocalDate(state.singleDate)) {
+      return { invalid: true, message: "请选择一个有效的日期。" };
+    }
+    return { start: state.singleDate, end: state.singleDate };
+  }
   if (state.days === "custom") {
     if (!validLocalDate(state.customStart) || !validLocalDate(state.customEnd)) {
       return { invalid: true, message: "请选择有效的开始日期和结束日期。" };
@@ -65,13 +71,21 @@ function dateBounds() {
 }
 function syncDateControls() {
   const custom = state.days === "custom";
+  const single = state.days === "single";
   $("custom-range").classList.toggle("hidden", !custom);
+  $("single-range").classList.toggle("hidden", !single);
   $("date-start").value = state.customStart;
   $("date-end").value = state.customEnd;
+  $("single-date").value = state.singleDate;
   const bounds = dateBounds();
   const hint = $("range-hint");
-  hint.textContent = bounds.invalid ? bounds.message : "包含起止两天，按计算机本地日期统计。";
-  hint.classList.toggle("invalid", !!bounds.invalid);
+  hint.textContent = custom && bounds.invalid
+    ? bounds.message : "包含起止两天，按计算机本地日期统计。";
+  hint.classList.toggle("invalid", custom && !!bounds.invalid);
+  const singleHint = $("single-hint");
+  singleHint.textContent = single && bounds.invalid
+    ? bounds.message : "只统计选定当天（本地日期），趋势图自动按 24 小时展示。";
+  singleHint.classList.toggle("invalid", single && !!bounds.invalid);
   $("export").disabled = !!bounds.invalid;
 }
 function notify(message, error = false) {
@@ -652,7 +666,7 @@ function renderPricing(rows) {
 // chart's manual position; keep following the latest only when already at end.
 function trendViewKey() {
   return JSON.stringify([
-    state.days, state.customStart, state.customEnd,
+    state.days, state.customStart, state.customEnd, state.singleDate,
     state.project, state.model, state.search,
   ]);
 }
@@ -795,9 +809,12 @@ $("days").addEventListener("change", e => {
     state.customStart = shiftLocalDays(-29);
     state.customEnd = localDate(new Date());
   }
+  if (state.days === "single" && !state.singleDate) {
+    state.singleDate = localDate(new Date());
+  }
   render();
 });
-for (const [id, key] of [["date-start", "customStart"], ["date-end", "customEnd"]]) {
+for (const [id, key] of [["date-start", "customStart"], ["date-end", "customEnd"], ["single-date", "singleDate"]]) {
   $("" + id).addEventListener("change", e => { state[key] = e.target.value; render(); });
 }
 $("project").addEventListener("change", e => { state.project = e.target.value; render(); });

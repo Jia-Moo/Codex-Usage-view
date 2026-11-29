@@ -73,3 +73,15 @@ test("refresh button remains icon-only in markup and during asynchronous scans",
   assert.match(css, /overflow:hidden;/);
   assert.match(css, /icon-action\.is-loading \.refresh-glyph/);
 });
+
+
+test("exact Token number has responsive typography and never gets clipped", async () => {
+  const css = await load("design.css");
+  const app = await load("app.js");
+  assert.match(css, /\.metric-featured \.metric-number\.metric-number-exact\{/);
+  assert.match(css, /font-variant-numeric:tabular-nums lining-nums/);
+  assert.match(css, /overflow-wrap:anywhere/);
+  assert.match(css, /@media\(max-width:480px\)/);
+  assert.match(app, /escapeHTML\(fmt\(tokens\)\)/);
+  assert.doesNotMatch(app, /escapeHTML\(short\(tokens\)\)/);
+});

@@ -85,6 +85,13 @@ node src/server.mjs --hide-titles
 
 If Codex CLI, Codex App, and/or WSL use different data directories, point the scanner to the actual directory you want to analyze.
 
+## v0.7.2: Display exact Total Token counts
+
+- The primary **Total Token usage** metric displays the **full comma-grouped integer**, such as `12,429,747,360`, instead of abbreviations like `12.43B` or `411.69M`.
+- Responsive typography preserves visibility for long numbers on narrow screens; extremely narrow cards may wrap rather than clip digits.
+- Compact input/output hints, chart labels, and lists still use abbreviated numbers to maintain a clean dashboard.
+- This is a presentation-only change. No changes to accounting, filters, CSV export, pricing, or the local index.
+
 ## v0.7.1: Fix overlapping toolbar buttons
 
 - Fix a UI regression where the JavaScript refresh lifecycle replaced a 36px icon-only button with full-width text, causing overlap with the neighboring **Export CSV** button.
@@ -306,7 +313,7 @@ Stop the app, run `git pull origin main`, and start it again. ZIP users can down
 - [ ] Signed Windows native installer
 - [ ] Optional dark theme and localization
 
-The project is at **v0.7.1 (early release)**. It should not be treated as a financial accounting system or a definitive subscription usage record.
+The project is at **v0.7.2 (early release)**. It should not be treated as a financial accounting system or a definitive subscription usage record.
 
 ## Contributing, license, credits
 

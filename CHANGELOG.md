@@ -2,6 +2,15 @@
 
 All notable changes are documented here. Versions follow the version in `package.json`.
 
+## [0.7.2] — 2026-11-29
+
+### Changed / 优化
+
+- Display the exact, locale-grouped integer in the featured **Total Token usage** metric instead of rounding to millions or billions.
+- Tune responsive numeric typography so multi-billion-token totals remain readable on desktop and mobile, with no intentional truncation.
+- Keep secondary metrics and chart labels compact; no change to token accounting, API pricing, filters, or index format.
+- Add rendering and CSS regression tests covering large values and zero.
+
 ## [0.7.1] — 2026-11-29
 
 ### Fixed / 修复

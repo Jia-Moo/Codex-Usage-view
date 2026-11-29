@@ -553,3 +553,30 @@ test("refresh icon is stable across loading, success and failure", async () => {
   assert.equal(els.refresh.textContent, label);
   assert.match(els.notice.textContent, /synthetic network failure/);
 });
+
+
+test("featured Total Token metric shows the full integer, not rounded B/M/K abbreviations", async () => {
+  const { els, context } = await boot();
+  for (const [input, output, formatted] of [
+    [12393738262, 36009098, "12,429,747,360"],
+    [930050, 75, "930,125"],
+    [0, 0, "0"],
+  ]) {
+    context.syntheticRows = [{
+      model: "synthetic", date: "2026-11-29", session: { id: "synthetic" },
+      usage: { input, cached: Math.min(input, 800000), output, reasoning: 0 },
+      pricing: { known: true, usd: 0.5, savedUSD: 0.25 },
+    }];
+    runInContext("renderMetrics(syntheticRows)", context);
+    const html = els.metrics.innerHTML;
+    const tokenMetric = html.match(/<article class="metric metric-featured">([\s\S]*?)<\/article>/)?.[1];
+    assert.ok(tokenMetric, "Total Token featured metric must render");
+    assert.match(tokenMetric, /class="metric-number metric-number-exact"/);
+    assert.ok(tokenMetric.includes(">" + formatted + "</div>"), "exact number missing: " + formatted);
+    assert.ok(tokenMetric.includes('title="完整 Token 用量：' + formatted + '"'));
+    assert.ok(tokenMetric.includes('aria-label="总 Token 用量：' + formatted + '"'));
+    assert.doesNotMatch(tokenMetric, />\d+(?:\.\d+)?[BMK]<\/div>/);
+  }
+  assert.equal(runInContext('short(12393738262 + 36009098)', context), "12.43B",
+    "short formatting can still be used in compact secondary displays");
+});

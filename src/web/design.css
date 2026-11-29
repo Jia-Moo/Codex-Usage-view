@@ -436,3 +436,29 @@ body{background:var(--canvas);color:var(--ink)}
     opacity:.55;
   }
 }
+
+
+/* v0.7.2 — exact Token totals, including every digit.
+ * Avoid the B/M abbreviation while keeping large figures readable.
+ * Digit-group separators are nonbreaking visually; every digit remains in
+ * the DOM and accessible, with wrapping as a fallback on very narrow cards.
+ */
+.metric-featured .metric-number.metric-number-exact{
+  font-size:clamp(21px,2.8vw,40px);
+  letter-spacing:-.055em;
+  font-variant-numeric:tabular-nums lining-nums;
+  overflow-wrap:anywhere;
+  white-space:normal;
+  line-height:1.23;
+}
+@media(max-width:790px){
+  .metric-featured .metric-number.metric-number-exact{
+    font-size:clamp(23px,5.8vw,36px);
+  }
+}
+@media(max-width:480px){
+  .metric-featured .metric-number.metric-number-exact{
+    font-size:clamp(22px,6.4vw,31px);
+    letter-spacing:-.05em;
+  }
+}

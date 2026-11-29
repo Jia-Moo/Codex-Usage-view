@@ -217,7 +217,8 @@ function renderMetrics(rows) {
   $("metrics").innerHTML =
     '<article class="metric metric-featured">' +
       '<div class="metric-label">总 Token 用量 <span title="输入 Token 已包含缓存，推理 Token 已包含在输出中" class="metric-help" aria-label="Token 计算说明">ⓘ</span></div>' +
-      '<div class="metric-number">' + escapeHTML(short(tokens)) + '</div>' +
+      '<div class="metric-number metric-number-exact" title="完整 Token 用量：' + escapeHTML(fmt(tokens)) + '" aria-label="总 Token 用量：' + escapeHTML(fmt(tokens)) + '">' +
+        escapeHTML(fmt(tokens)) + '</div>' +
       '<div class="metric-subline"><span title="' + escapeHTML(fmt(u.input)) + '">输入 <strong>' +
         escapeHTML(short(u.input)) + '</strong></span><i></i><span title="' + escapeHTML(fmt(u.output)) +
         '">输出 <strong>' + escapeHTML(short(u.output)) + '</strong></span></div>' +

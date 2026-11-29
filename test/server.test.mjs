@@ -24,6 +24,15 @@ test("loopback server requires a local token and protects against DNS rebinding"
     const key = html.match(/name="local-token" content="([0-9a-f]{64})"/)?.[1];
     assert.ok(key);
     assert.match(page.headers.get("content-security-policy"), /script-src 'self'/);
+    assert.match(html, /href="\/design\.css"/);
+    assert.match(html, /id="advanced-filters"/);
+    assert.match(html, /id="scan-details-body"/);
+    const design = await fetch(url + "design.css");
+    assert.equal(design.status, 200);
+    assert.match(design.headers.get("content-type"), /text\/css/);
+    const stylesheet = await design.text();
+    assert.match(stylesheet, /\.overview-bottom/);
+    assert.match(stylesheet, /\.trend-dual/);
     const unauthorized = await fetch(url + "api/report");
     assert.equal(unauthorized.status, 403);
     const authorized = await fetch(url + "api/report", { headers: { "X-Local-Token": key } });

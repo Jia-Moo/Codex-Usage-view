@@ -26,7 +26,7 @@ Codex Usage View answers these questions by parsing the logs already stored on y
 
 | Feature | Details |
 | --- | --- |
-| Overview | Input, cached input, uncached input, output, reasoning output and total tokens |
+| Overview | Strong visual hierarchy for total tokens, cache hit ratio and API-equivalent costs; detailed token breakdown remains available on demand |
 | Cache efficiency | Cache-hit ratio and estimated savings compared to uncached input |
 | Projects | Group by Codex working directory (`cwd`); click a project to drill into models, dates and sessions |
 | Models | Separate usage and cost by model, including sessions with model changes |
@@ -84,6 +84,20 @@ node src/server.mjs --hide-titles
 ~~~
 
 If Codex CLI, Codex App, and/or WSL use different data directories, point the scanner to the actual directory you want to analyze.
+
+## v0.7.0: Complete UI redesign
+
+v0.7.0 prioritizes readable usage metrics and progressive disclosure. This is a UI-only restructuring: **token accounting, model rates, fork/segment merging, and the v3 usage-index schema are unchanged.**
+
+- **Simpler header:** the primary subtitle shows the selected session count. Full-scan, resume, cache, compressed-file and conflict diagnostics live under a small **Scan details** disclosure in the toolbar. Real scan errors remain visible.
+- **Collapsible advanced filters:** time selection stays visible. Project, model and search filters appear on demand. Any active filters remain explicitly visible as a summary even after the advanced panel is collapsed, and can be cleared in one action.
+- **Clear metric hierarchy:** total Token usage becomes the primary metric, with cache-hit ratio and API-equivalent cost as supporting metrics. Estimated cache savings remains visible within the cost card.
+- **Two compact charts:** side-by-side stacked Token and API-cost trends retain their model colors, rightmost/latest default, hover zoom, linked highlighting and detailed floating inspector. The top-right legend initially shows the top three models, with additional models in an expandable list.
+- **Summary instead of duplication:** model shares and recent conversations are concise previews with working **View all** navigation. The 24-row hourly table (for single-day modes) and detailed cache breakdown remain available in native expandable sections.
+- **Unified styling:** warm-neutral canvas, restrained green accents, quiet borders and consistent typography/spacing. No external fonts, scripts or npm dependencies.
+- **Responsive layout:** desktop dual-chart alignment, narrow-screen stacking, horizontally scrollable dense charts, preserved keyboard focus.
+
+To see all projects and models, ensure the advanced filters are cleared. Hiding the advanced panel **does not** reset or silently remove active filters. Use **Scan details** for full local indexing diagnostics.
 
 ## v0.6.2: Hide routine successful-merge notifications
 
@@ -284,7 +298,7 @@ Stop the app, run `git pull origin main`, and start it again. ZIP users can down
 - [ ] Signed Windows native installer
 - [ ] Optional dark theme and localization
 
-The project is at **v0.6.2 (early release)**. It should not be treated as a financial accounting system or a definitive subscription usage record.
+The project is at **v0.7.0 (early release)**. It should not be treated as a financial accounting system or a definitive subscription usage record.
 
 ## Contributing, license, credits
 

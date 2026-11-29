@@ -2,6 +2,21 @@
 
 All notable changes are documented here. Versions follow the version in `package.json`.
 
+## [0.7.0] — 2026-11-29
+
+### UI redesign / 界面重构
+
+- Rebuild the overview layout around a three-metric hierarchy: total Token usage, cache hit rate, and API-equivalent cost with embedded cache-savings summary.
+- Move scan diagnostics to a small native details disclosure; keep genuine errors visible.
+- Make advanced project/model/search filters collapsible, with visible active-filter summaries and a working reset action.
+- Simplify the navigation, typography, spacing, sidebar footer and header actions.
+- Keep Token and API cost charts side by side on desktop, with a compact top-three model legend and expandable remainder.
+- Replace long duplicate overview tables with model-share and recent-conversation previews, linking to the corresponding full analysis pages.
+- Place hourly-detail and cache-composition sections inside accessible, native disclosure elements.
+- Introduce `src/web/design.css` as a separate design-system stylesheet served by the existing local HTTP server.
+- Add tests for filter visibility/reset, navigating from overview summaries, CSS asset serving, responsive layout contracts, and preserving the hourly breakdown.
+- **No changes to the accounting engine, local index format, credentials, or network access.**
+
 ## [0.6.2] — 2026-11-29
 
 ### Changed / 优化

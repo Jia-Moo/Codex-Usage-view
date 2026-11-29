@@ -210,7 +210,7 @@ test("model legends remain readable with many models and do not expand the chart
   const markup = runInContext("modelLegend(null, values, 'tokens')", context);
   assert.equal((markup.match(/class="trend-legend-item"/g) || []).length, 10);
   assert.match(markup, /class="trend-legend-more"/);
-  assert.match(markup, /还有 4 个模型/);
+  assert.match(markup, /\+7 个模型/);
 });
 
 
@@ -437,7 +437,8 @@ test("successful merges stay invisible but actual scan problems still show a war
   const onlySuccess = await boot([merged]);
   assert.equal(onlySuccess.els.notice.classList.contains("hidden"), true);
   assert.doesNotMatch(onlySuccess.els.subtitle.textContent, /归并|分叉日志/);
-  assert.match(onlySuccess.els.subtitle.textContent, /个压缩归档/);
+  assert.match(onlySuccess.els.subtitle.textContent, /个会话/);
+  assert.match(onlySuccess.els["scan-details-body"].textContent, /压缩归档/);
 
   const mixed = await boot([merged, "无法读取 some-log.jsonl：访问被拒绝"]);
   assert.equal(mixed.els.notice.classList.contains("hidden"), false);
@@ -447,4 +448,78 @@ test("successful merges stay invisible but actual scan problems still show a war
   const serious = await boot(["同 ID 会话存在有冲突的重叠日志，未盲目相加：01a12345"]);
   assert.equal(serious.els.notice.classList.contains("hidden"), false);
   assert.match(serious.els.notice.textContent, /冲突的重叠日志/);
+});
+
+
+test("redesigned overview shows a distinct hierarchy without duplicate long tables", async () => {
+  const { els, context } = await boot();
+  const html = els.content.innerHTML;
+  assert.equal((els.metrics.innerHTML.match(/class="metric metric-/g) || []).length, 3);
+  assert.match(els.metrics.innerHTML, /metric-featured/);
+  assert.match(els.metrics.innerHTML, /缓存节省/);
+  assert.match(html, /class="trend-dual"/);
+  assert.match(html, /class="overview-bottom"/);
+  assert.match(html, /data-page-open="models"/);
+  assert.match(html, /data-page-open="sessions"/);
+  assert.match(html, /缓存与输入构成/);
+  assert.doesNotMatch(html, /<h2>趋势图说明<\/h2>/);
+  assert.doesNotMatch(els.subtitle.textContent, /完整读取|增量续读|缓存命中/);
+  assert.match(els["scan-details-body"].textContent, /索引命中/);
+  assert.equal(runInContext("state.advancedFiltersOpen", context), false);
+  assert.equal(els["advanced-filters"].classList.contains("hidden"), true);
+});
+
+test("advanced filters can be hidden without changing the filtered token total; active constraints remain visible", async () => {
+  const { els, context } = await boot();
+  const toggle = els["toggle-filters"].callbacks.get("click");
+  assert.equal(typeof toggle, "function");
+  toggle();
+  assert.equal(els["advanced-filters"].classList.contains("hidden"), false);
+  assert.equal(els["toggle-filters"].attributes["aria-expanded"], "true");
+  els.model.callbacks.get("change")({target: {value: "model-b"}});
+  const previous = runInContext("filtered().reduce((sum, r) => sum + count(r.usage), 0)", context);
+  assert.ok(previous > 0);
+  assert.match(els["active-filter-chips"].textContent, /model-b/);
+  assert.equal(els["filter-count"].textContent, "1");
+  toggle();
+  assert.equal(els["advanced-filters"].classList.contains("hidden"), true);
+  assert.equal(els["toggle-filters"].attributes["aria-expanded"], "false");
+  const after = runInContext("filtered().reduce((sum, r) => sum + count(r.usage), 0)", context);
+  assert.equal(after, previous);
+  const reset = els["reset-filters"].callbacks.get("click");
+  reset();
+  assert.equal(runInContext("state.model", context), "all");
+  assert.equal(els["filter-count"].textContent, "0");
+  assert.equal(els["active-filter-chips"].textContent, "所有项目与模型");
+  assert.equal(els["reset-filters"].disabled, true);
+  assert.ok(runInContext("filtered().reduce((sum, r) => sum + count(r.usage), 0)", context) > previous);
+});
+
+test("dashboard overview summary links navigate to the real model and session views", async () => {
+  const { els, context } = await boot();
+  const click = els.content.callbacks.get("click");
+  const go = page => ({
+    target: {
+      closest(selector) {
+        return selector === "[data-page-open]" ? { dataset: { pageOpen: page } } : null;
+      }
+    }
+  });
+  click(go("models"));
+  assert.equal(runInContext("state.page",context), "models");
+  assert.match(els.content.innerHTML, /模型使用情况/);
+  runInContext('state.page = "overview"; render();',context);
+  click(go("sessions"));
+  assert.equal(runInContext("state.page",context), "sessions");
+  assert.match(els.content.innerHTML, /单独会话/);
+});
+
+test("the 24-hour table is preserved in a closed native details section", async () => {
+  const { els } = await boot();
+  els.days.callbacks.get("change")({target:{value:"today"}});
+  const html = els.content.innerHTML;
+  assert.match(html, /<details class="overview-disclosure"><summary><strong>逐小时明细<\/strong>/);
+  assert.match(html, /00:00–00:59/);
+  assert.match(html, /23:00–23:59/);
+  assert.match(html, /class="overview-model-row"/);
 });

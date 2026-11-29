@@ -93,7 +93,7 @@ export async function startServer(config = options(process.argv.slice(2))) {
         res.writeHead(200, headers({ "Content-Type": MIME.html }));
         return res.end(html);
       }
-      const assets = { "/app.js": "app.js", "/styles.css": "styles.css" };
+      const assets = { "/app.js": "app.js", "/styles.css": "styles.css", "/design.css": "design.css" };
       if (assets[pathname] && req.method === "GET") {
         const name = assets[pathname], ext = name.split(".").pop();
         res.writeHead(200, headers({ "Content-Type": MIME[ext] }));

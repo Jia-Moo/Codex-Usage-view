@@ -1,7 +1,7 @@
 const token = document.querySelector('meta[name="local-token"]').content;
 const $ = id => document.getElementById(id);
-const state = { report: null, prices: null, page: "overview", days: "30", customStart: "", customEnd: "", singleDate: "", project: "all", model: "all", search: "", projectDetail: null, modelColors: new Map(), trendData: null, trendActiveModel: null, activeTrendTarget: null, pinnedTrendElement: null, trendScrollKey: null, loading: false };
-const heading = { overview: "使用情况总览", projects: "项目分析", models: "模型分析", sessions: "会话明细", pricing: "API 等效价格" };
+const state = { report: null, prices: null, page: "overview", days: "30", customStart: "", customEnd: "", singleDate: "", project: "all", model: "all", search: "", projectDetail: null, advancedFiltersOpen: false, modelColors: new Map(), trendData: null, trendActiveModel: null, activeTrendTarget: null, pinnedTrendElement: null, trendScrollKey: null, loading: false };
+const heading = { overview: "使用概览", projects: "项目分析", models: "模型分析", sessions: "会话明细", pricing: "API 价格" };
 const fields = ["input", "cached", "output", "reasoning"];
 
 function escapeHTML(value) {
@@ -88,6 +88,27 @@ function syncDateControls() {
   singleHint.classList.toggle("invalid", single && !!bounds.invalid);
   $("export").disabled = !!bounds.invalid;
 }
+function syncAdvancedFilters() {
+  const active = [];
+  if (state.project !== "all") {
+    const session = state.report?.sessions.find(s => s.projectPath === state.project);
+    active.push("项目：" + (session?.project || "指定项目"));
+  }
+  if (state.model !== "all") active.push("模型：" + state.model);
+  if (state.search) active.push("搜索：" + state.search);
+  const chips = $("active-filter-chips");
+  chips.textContent = active.length ? active.join("  ·  ") : "所有项目与模型";
+  chips.classList.toggle("has-filters", !!active.length);
+  const advanced = $("advanced-filters");
+  advanced.classList.toggle("hidden", !state.advancedFiltersOpen);
+  const toggle = $("toggle-filters");
+  toggle.setAttribute("aria-expanded", String(state.advancedFiltersOpen));
+  toggle.classList.toggle("has-filters", !!active.length);
+  const count = $("filter-count");
+  count.textContent = String(active.length);
+  count.classList.toggle("hidden", !active.length);
+  $("reset-filters").disabled = !active.length;
+}
 function notify(message, error = false) {
   const el = $("notice");
   if (!message) { el.classList.add("hidden"); return; }
@@ -172,14 +193,38 @@ function priceText(agg) {
   return (agg.missing ? "≥ " : "") + money(agg.usd);
 }
 function renderMetrics(rows) {
-  const a = aggregate(rows);
-  const uncached = Math.max(0, a.usage.input - a.usage.cached);
-  $("metrics").innerHTML = [
-    metric("总 Token 消耗", short(count(a.usage)), fmt(a.usage.input) + " 输入 · " + fmt(a.usage.output) + " 输出", "accent"),
-    metric("输入缓存命中率", percent(a.usage.input ? a.usage.cached / a.usage.input : 0), fmt(a.usage.cached) + " 缓存 · " + fmt(uncached) + " 非缓存", "aqua"),
-    metric("API 等效成本", priceText(a), a.missing ? "有 " + a.missing + " 组未定价；已知成本仅为下限" : "按 Standard API 单价估算 · 非实际账单", "green"),
-    metric("缓存节省成本", a.priced ? (a.missing ? "≥ " : "") + money(a.savedUSD) : (a.missing ? "未定价" : "$0.00"), fmt(a.sessions) + " 个会话 · 推理输出 " + fmt(a.usage.reasoning), "amber"),
-  ].join("");
+  const a = aggregate(rows), u = a.usage;
+  const tokens = count(u);
+  const uncached = Math.max(0, u.input - u.cached);
+  const hit = u.input ? u.cached / u.input : 0;
+  const cachePart = tokens ? 100 * u.cached / tokens : 0;
+  const rawPart = tokens ? 100 * uncached / tokens : 0;
+  const outputPart = tokens ? 100 * u.output / tokens : 0;
+  const saving = a.priced ? (a.missing ? "≥ " : "") + money(a.savedUSD)
+    : (a.missing ? "未定价" : "$0.00");
+  $("metrics").innerHTML =
+    '<article class="metric metric-featured">' +
+      '<div class="metric-label">总 Token 用量 <span title="输入 Token 已包含缓存，推理 Token 已包含在输出中" class="metric-help" aria-label="Token 计算说明">ⓘ</span></div>' +
+      '<div class="metric-number">' + escapeHTML(short(tokens)) + '</div>' +
+      '<div class="metric-subline"><span title="' + escapeHTML(fmt(u.input)) + '">输入 <strong>' +
+        escapeHTML(short(u.input)) + '</strong></span><i></i><span title="' + escapeHTML(fmt(u.output)) +
+        '">输出 <strong>' + escapeHTML(short(u.output)) + '</strong></span></div>' +
+      '<div class="token-composition" role="img" aria-label="缓存输入、非缓存输入和输出 Token 的比例">' +
+        '<span style="width:' + cachePart.toFixed(4) + '%;background:#4d786a"></span>' +
+        '<span style="width:' + rawPart.toFixed(4) + '%;background:#a3b2aa"></span>' +
+        '<span style="width:' + outputPart.toFixed(4) + '%;background:#d9dfda"></span></div>' +
+    '</article>' +
+    '<article class="metric metric-compact">' +
+      '<div class="metric-label">缓存命中率 <span title="缓存输入 ÷ 全部输入 Token" class="metric-help" aria-label="缓存命中率说明">ⓘ</span></div>' +
+      '<div class="metric-number">' + escapeHTML(percent(hit)) + '</div>' +
+      '<p class="metric-note" title="' + escapeHTML(fmt(u.cached)) + ' 个缓存输入 Token">输入 Token 中的缓存占比</p>' +
+    '</article>' +
+    '<article class="metric metric-compact">' +
+      '<div class="metric-label">API 等效成本 <span title="按照公开模型 API 单价估算，不是实际会员账单" class="metric-help" aria-label="API 成本说明">ⓘ</span></div>' +
+      '<div class="metric-number">' + escapeHTML(priceText(a)) + '</div>' +
+      '<p class="metric-note">' + (a.missing ? escapeHTML("存在 " + a.missing + " 组未定价，金额仅为下限") : "仅为估算，非实际账单") + '</p>' +
+      '<p class="metric-secondary">缓存节省 ' + escapeHTML(saving) + '</p>' +
+    '</article>';
 }
 function table(headers, body) {
   return '<div class="table-wrap"><table class="table"><thead><tr>' + headers.map(h => "<th" + (h.right ? ' class="num"' : "") + ">" + escapeHTML(h.text || h) + "</th>").join("") + "</tr></thead><tbody>" + body + "</tbody></table></div>";
@@ -348,9 +393,10 @@ function stackedTrend(data, metric) {
     columns + "</div></div>" + note + "</div>";
 }
 function modelLegend(data, rows, metric) {
-  const groups = grouped(rows, r => r.model).sort((a, b) => count(b.usage) - count(a.usage));
-  if (!groups.length) return '<span class="trend-legend-empty">暂无模型</span>';
   const isCost = metric === "usd";
+  const groups = grouped(rows, r => r.model)
+    .sort((a, b) => (isCost ? b.usd - a.usd : count(b.usage) - count(a.usage)));
+  if (!groups.length) return '<span class="trend-legend-empty">暂无模型</span>';
   const grandTotal = Math.max(0, groups.reduce((sum, group) =>
     sum + (isCost ? group.usd : count(group.usage)), 0));
   function item(group) {
@@ -368,16 +414,17 @@ function modelLegend(data, rows, metric) {
       '<span class="trend-legend-share' + (status === "未定价" ? " unpriced" : "") +
       '">' + escapeHTML(status) + '</span></span>';
   }
-  const visible = groups.slice(0, 6).map(item).join("");
-  const extra = groups.length > 6
-    ? '<details class="trend-legend-more"><summary>还有 ' + (groups.length - 6) +
+  const shown = 3;
+  const visible = groups.slice(0, shown).map(item).join("");
+  const extra = groups.length > shown
+    ? '<details class="trend-legend-more"><summary title="展开其余模型颜色说明">+' + (groups.length - shown) +
       ' 个模型</summary><div class="trend-legend-popover">' +
-      groups.slice(6).map(item).join("") + '</div></details>' : "";
+      groups.slice(shown).map(item).join("") + '</div></details>' : "";
   return '<div class="trend-legend" aria-label="' +
     (isCost ? "费用" : "Token") + ' 模型颜色说明">' +
-    '<div class="trend-legend-heading">模型颜色说明 <span>· ' +
-    (isCost ? "费用占比" : "Token 占比") + '</span></div>' +
-    '<div class="trend-legend-grid">' + visible + '</div>' + extra + '</div>';
+    '<span class="trend-legend-heading">模型颜色说明 · ' +
+    (isCost ? "费用占比" : "Token 占比") + '</span>' +
+    '<div class="trend-legend-grid">' + visible + extra + '</div></div>';
 }
 function trendPanel(title, caption, data, rows, metric) {
   return '<section class="panel trend-panel">' +
@@ -547,28 +594,62 @@ function cachePanel(rows) {
     '<div class="stat-row"><span>其中 Reasoning Token</span><span class="num">' + fmt(u.reasoning) + '</span></div>' +
     '<div class="stat-row"><span>缓存节省（API 等效）</span><span class="num highlight">' + (a.priced ? (a.missing ? "≥ " : "") + money(a.savedUSD) : "未定价") + '</span></div>';
 }
+function overviewModels(rows) {
+  const groups = grouped(rows, row => row.model).slice(0, 4);
+  const total = Math.max(1, rows.reduce((sum, row) => sum + count(row.usage), 0));
+  const body = groups.length ? groups.map(group => {
+    const ratio = Math.min(100, 100 * count(group.usage) / total);
+    return '<div class="overview-model-row">' +
+      '<span class="overview-model-name" title="' + escapeHTML(group.key) +
+        '"><i class="model-swatch" style="background:' + colorForModel(group.key) +
+        '"></i>' + escapeHTML(group.key) + '</span>' +
+      '<span class="overview-model-track"><i style="width:' + ratio.toFixed(3) + '%"></i></span>' +
+      '<span class="overview-model-ratio">' + ratio.toFixed(1) + '%</span></div>';
+  }).join("") : '<p class="overview-nodata">当前范围没有模型用量</p>';
+  return '<section class="overview-card">' +
+    '<header class="overview-card-head"><h2>主要模型</h2><button type="button" class="overview-link" data-page-open="models">查看全部 <span aria-hidden="true">→</span></button></header>' +
+    '<div class="overview-model-list">' + body + '</div></section>';
+}
+function overviewRecent(rows) {
+  const groups = grouped(rows, row => row.session.id)
+    .sort((a, b) => (b.rows[0].session.lastSeen || "").localeCompare(a.rows[0].session.lastSeen || ""))
+    .slice(0, 4);
+  const body = groups.length ? groups.map(group => {
+    const session = group.rows[0].session;
+    const time = session.lastSeen ? new Date(session.lastSeen).toLocaleString("zh-CN", {
+      month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+    }) : "未知";
+    return '<button type="button" class="overview-session" data-session="' +
+      escapeHTML(session.id) + '" title="查看单独会话详情">' +
+      '<span class="overview-session-main"><strong>' + escapeHTML(session.title) +
+      '</strong><small>' + escapeHTML(session.project || "未知项目") + '</small></span>' +
+      '<span class="overview-session-meta"><span>' + escapeHTML(short(count(group.usage))) +
+      ' Token</span><small>' + escapeHTML(time) + '</small></span></button>';
+  }).join("") : '<p class="overview-nodata">当前范围没有会话用量</p>';
+  return '<section class="overview-card">' +
+    '<header class="overview-card-head"><h2>最近会话</h2><button type="button" class="overview-link" data-page-open="sessions">查看全部 <span aria-hidden="true">→</span></button></header>' +
+    '<div class="overview-recent-list">' + body + '</div></section>';
+}
 function renderOverview(rows) {
-  const popular = grouped(rows, r => r.model).slice(0, 6);
   const data = timeline(rows);
   state.trendData = data;
   const label = data.granularity === "hour" ? "逐小时 · 00:00–23:00"
     : data.granularity === "day" ? "逐日" : data.granularity === "week" ? "按周" : "按月";
-  const html =
-    '<div class="trend-dual">' +
-      trendPanel("Token 使用趋势", label + " · 按模型堆叠", data, rows, "tokens") +
-      trendPanel("API 等效费用趋势", label + " · 按模型堆叠 · USD", data, rows, "usd") +
+  const byHour = data.singleDay
+    ? '<details class="overview-disclosure"><summary><strong>逐小时明细</strong>' +
+        '<span>查看 00:00–23:59 的完整输入、缓存与成本</span>' +
+        '<i aria-hidden="true">⌄</i></summary><div class="overview-disclosure-body">' +
+          hourlyDetail(data) + '</div></details>' : "";
+  return '<div class="trend-dual">' +
+      trendPanel("Token 使用趋势", label + " · 模型用量堆叠", data, rows, "tokens") +
+      trendPanel("API 等效费用趋势", label + " · 模型费用堆叠 · USD", data, rows, "usd") +
     '</div>' +
-    hourlyDetail(data) +
-    '<div class="split">' +
-      section("缓存效率", "缓存输入仍计入总输入，但通常具有更低的 API 单价", cachePanel(rows)) +
-      section("趋势图说明", "模型颜色直接标在每张图右上角，悬停柱内色块可查看具体数值",
-        '<p class="helper">选择「今天」或自定义单日时，两张图显示 24 小时数据；多日范围按日、周或月聚合。</p>' +
-        '<p class="helper">左图按 Token 总量堆叠，右图按已定价的 API 等效费用堆叠。因此两张图同一模型的占比可能不同；未定价费用不会当成零。</p>') +
-    '</div>' +
-    section("主要模型", "按 Token 用量排序。费用显示“≥”说明部分模型未定价", table(defaultColumns(), popular.map(g =>
-      '<tr><td class="primary-cell"><span class="chip">' + escapeHTML(g.key) + "</span></td>" + metricCellsRich(g) + "</tr>").join(""))) +
-    renderSessionTable(rows, 8);
-  return html;
+    '<div class="overview-bottom">' + overviewModels(rows) + overviewRecent(rows) + '</div>' +
+    byHour +
+    '<details class="overview-disclosure"><summary><strong>缓存与输入构成</strong>' +
+      '<span>查看详细缓存数据与节省估算</span><i aria-hidden="true">⌄</i></summary>' +
+      '<div class="overview-disclosure-body"><section class="panel"><h2>缓存效率明细</h2>' +
+      cachePanel(rows) + '</section></div></details>';
 }
 
 function renderProjectTable(rows) {
@@ -709,17 +790,24 @@ function render() {
   $("page-title").textContent = state.page === "projects" && state.projectDetail ? "项目明细" : heading[state.page];
   document.querySelectorAll(".nav-item").forEach(b => b.classList.toggle("active", b.dataset.page === state.page));
   syncDateControls();
+  syncAdvancedFilters();
   resetTrendInteraction();
   if (!state.report) return;
   const rows = filtered();
   const active = aggregate(rows);
   const meta = state.report.meta || {};
-  $("subtitle").textContent = fmt(active.sessions) + " 个会话 · " + fmt(rows.length) +
-    " 组模型/日期用量 · 本次扫描：" + fmt(meta.fullScans || 0) + " 完整，" +
-    fmt(meta.resumedFiles || 0) + " 续读，" + fmt(meta.cacheHits || 0) + " 缓存，" +
-    fmt(meta.compressedFiles || 0) + " 个压缩归档" +
-    (meta.conflictingSources ? " · " + fmt(meta.conflictingSources) + " 份重叠冲突日志" : "") +
-    (meta.historicalSessions ? " · " + fmt(meta.historicalSessions) + " 个历史缓存会话" : "");
+  $("subtitle").textContent = fmt(active.sessions) + " 个会话 · 统计来自本地 Codex 日志" +
+    (meta.conflictingSources ? " · " + fmt(meta.conflictingSources) + " 份数据需核对" : "");
+  $("scan-details-body").textContent =
+    "日志：" + fmt(meta.filesParsed || 0) + " 个文件" +
+    "\n完整读取：" + fmt(meta.fullScans || 0) +
+    " · 增量续读：" + fmt(meta.resumedFiles || 0) +
+    " · 索引命中：" + fmt(meta.cacheHits || 0) +
+    "\n压缩归档：" + fmt(meta.compressedFiles || 0) +
+    " · 归并分段：" + fmt(meta.mergedSegments || 0) +
+    "\n历史缓存：" + fmt(meta.historicalSessions || 0) +
+    " · 重叠冲突：" + fmt(meta.conflictingSources || 0) +
+    "\n扫描时间：" + (meta.scannedAt ? new Date(meta.scannedAt).toLocaleString("zh-CN") : "未知");
   renderMetrics(rows);
   let html;
   if (state.page === "overview") html = renderOverview(rows);
@@ -804,6 +892,20 @@ document.querySelectorAll("[data-page]").forEach(button => button.addEventListen
   state.projectDetail = null;
   render();
 }));
+$("toggle-filters").addEventListener("click", () => {
+  state.advancedFiltersOpen = !state.advancedFiltersOpen;
+  syncAdvancedFilters();
+});
+$("reset-filters").addEventListener("click", () => {
+  state.project = "all";
+  state.model = "all";
+  state.search = "";
+  state.projectDetail = null;
+  $("project").value = "all";
+  $("model").value = "all";
+  $("search").value = "";
+  render();
+});
 $("days").addEventListener("change", e => {
   state.days = e.target.value;
   if (state.days === "custom" && !state.customStart && !state.customEnd) {
@@ -864,6 +966,14 @@ document.addEventListener("keydown", event => {
   if (event.key === "Escape") hideTrendTooltip({ force: true });
 });
 $("content").addEventListener("click", e => {
+  const pageLink = e.target.closest("[data-page-open]");
+  if (pageLink) {
+    state.page = pageLink.dataset.pageOpen;
+    state.projectDetail = null;
+    render();
+    window.scrollTo({ top: 0, behavior: "instant" });
+    return;
+  }
   const trend = e.target.closest(".trend-segment");
   if (trend) {
     if (state.pinnedTrendElement === trend) hideTrendTooltip({ force: true });

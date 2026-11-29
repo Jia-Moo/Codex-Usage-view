@@ -5,49 +5,77 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="local-token" content="__LOCAL_TOKEN__">
   <meta name="color-scheme" content="light">
-  <title>Codex Usage View · 本地用量分析</title>
+  <title>Codex Usage · Local Analytics</title>
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/design.css">
   <script src="/app.js" type="module" defer></script>
 </head>
 <body>
   <div class="shell">
     <aside class="sidebar">
       <div class="brand">
-        <span class="brand-icon">◈</span>
-        <div><strong>Codex Usage</strong><small>VIEW / LOCAL ANALYTICS</small></div>
+        <span class="brand-icon" aria-hidden="true">◈</span>
+        <div><strong>Codex Usage</strong><small>LOCAL ANALYTICS</small></div>
       </div>
       <div class="nav-label">工作台</div>
       <nav aria-label="主导航">
-        <button class="nav-item active" data-page="overview"><span class="nav-glyph">◫</span> 总览</button>
-        <button class="nav-item" data-page="projects"><span class="nav-glyph">⌗</span> 项目分析</button>
-        <button class="nav-item" data-page="models"><span class="nav-glyph">◈</span> 模型分析</button>
-        <button class="nav-item" data-page="sessions"><span class="nav-glyph">≡</span> 会话明细</button>
-        <button class="nav-item" data-page="pricing"><span class="nav-glyph">＄</span> API 价格</button>
+        <button class="nav-item active" data-page="overview"><span class="nav-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.3"/><rect x="14" y="3" width="7" height="7" rx="1.3"/><rect x="3" y="14" width="7" height="7" rx="1.3"/><rect x="14" y="14" width="7" height="7" rx="1.3"/></svg></span>总览</button>
+        <button class="nav-item" data-page="projects"><span class="nav-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg></span>项目分析</button>
+        <button class="nav-item" data-page="models"><span class="nav-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9zM9 1v4m6-4v4M9 19v4m6-4v4M1 9h4M1 15h4m14-6h4m-4 6h4"/></svg></span>模型分析</button>
+        <button class="nav-item" data-page="sessions"><span class="nav-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 5h14M7 12h14M7 19h14"/><circle cx="3" cy="5" r="1" fill="currentColor"/><circle cx="3" cy="12" r="1" fill="currentColor"/><circle cx="3" cy="19" r="1" fill="currentColor"/></svg></span>会话明细</button>
+        <button class="nav-item" data-page="pricing"><span class="nav-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20M17 6.4C16 5.5 14.3 5 12 5c-3 0-5 1.5-5 4 0 5 10 2 10 7 0 2.5-2 4-5 4-2.3 0-4.3-.7-5.5-2"/></svg></span>API 价格</button>
       </nav>
       <div class="sidebar-foot">
-        <div class="private-note"><span class="status-led"></span> 本机私有分析</div>
-        <p>仅解析本地 Codex 会话日志，不读取 auth.json，不上传会话记录。</p>
-        <small>Open source · MIT · v0.6.2</small>
+        <div class="private-note"><span class="status-led"></span> 本机运行</div>
+        <p>数据仅在此设备处理</p>
+        <small>v0.7.0</small>
       </div>
     </aside>
     <main class="main">
       <header class="topbar">
-        <div>
-          <span class="eyebrow">ACTIVITY INTELLIGENCE</span>
-          <h1 id="page-title">使用情况总览</h1>
-          <div id="subtitle" class="muted">读取本地会话中…</div>
+        <div class="topbar-heading">
+          <span class="eyebrow">WORKSPACE / OVERVIEW</span>
+          <h1 id="page-title">使用概览</h1>
+          <p id="subtitle" class="muted">正在读取本地数据…</p>
         </div>
         <div class="top-actions">
           <span class="small-mark" id="refresh-stamp">尚未刷新</span>
-          <button id="refresh" class="button ghost" type="button">↻ 刷新日志</button>
+          <button id="refresh" class="button ghost icon-action" type="button" title="刷新日志" aria-label="刷新日志">↻</button>
           <button id="export" class="button primary" type="button">↓ 导出 CSV</button>
         </div>
       </header>
       <section class="filterbar" aria-label="筛选条件">
-        <label>时间范围<select id="days"><option value="today">今天</option><option value="7">最近 7 天</option><option value="30" selected>最近 30 天</option><option value="90">最近 90 天</option><option value="365">最近 365 天</option><option value="all">全部时间</option><option value="single">指定某一天</option><option value="custom">自定义时间范围</option></select></label>
-        <label>项目<select id="project"><option value="all">所有项目</option></select></label>
-        <label>模型<select id="model"><option value="all">所有模型</option></select></label>
-        <label class="search-control">搜索会话 / 项目<input id="search" type="search" placeholder="项目名、模型或对话标题" autocomplete="off"></label>
+        <div class="filter-main-row">
+          <label class="time-control"><span>统计时间</span><select id="days">
+            <option value="today">今天</option>
+            <option value="7">最近 7 天</option>
+            <option value="30" selected>最近 30 天</option>
+            <option value="90">最近 90 天</option>
+            <option value="365">最近 365 天</option>
+            <option value="all">全部时间</option>
+            <option value="single">指定某一天</option>
+            <option value="custom">自定义时间范围</option>
+          </select></label>
+          <button type="button" id="toggle-filters" class="filter-toggle" aria-controls="advanced-filters" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M7 12h10M10 17h4"/></svg> 筛选条件 <span id="filter-count" class="filter-count hidden">0</span> <span class="filter-chevron">⌄</span>
+          </button>
+          <div id="active-filter-chips" class="active-filter-chips" aria-live="polite">当前为所有项目和所有模型</div>
+          <span class="filter-grow"></span>
+          <details class="scan-popover">
+            <summary>ⓘ 扫描详情</summary>
+            <div class="scan-popover-panel">
+              <strong>本地日志扫描</strong>
+              <p id="scan-details-body">正在读取扫描状态…</p>
+              <span>此页面仅在本机处理 Codex 日志。</span>
+            </div>
+          </details>
+        </div>
+        <div id="advanced-filters" class="filter-advanced hidden">
+          <label>项目<select id="project"><option value="all">所有项目</option></select></label>
+          <label>模型<select id="model"><option value="all">所有模型</option></select></label>
+          <label class="search-control">搜索会话 / 项目<input id="search" type="search" placeholder="搜索项目、模型或对话标题" autocomplete="off"></label>
+          <button type="button" class="filter-reset" id="reset-filters">清除筛选</button>
+        </div>
       </section>
       <section id="single-range" class="custom-range hidden" aria-label="指定单日日期">
         <label for="single-date">选择日期<input type="date" id="single-date" autocomplete="off"></label>
@@ -62,7 +90,7 @@
       <div id="notice" class="notice hidden" role="status"></div>
       <section id="metrics" class="metrics" aria-label="核心指标"></section>
       <section id="content" class="view"></section>
-      <footer class="footer">成本是按公开 API 单价计算的等效估算，不代表 ChatGPT 会员实际扣费。Reasoning Token 已计入输出 Token，不重复计算。</footer>
+      <footer class="footer">本地只读分析 · 不读取认证凭据 · API 等效成本并非会员实际账单</footer>
     </main>
   </div>
   <div id="trend-tooltip" class="trend-tooltip" role="tooltip" aria-hidden="true"></div>

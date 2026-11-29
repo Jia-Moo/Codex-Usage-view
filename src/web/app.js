@@ -115,8 +115,11 @@ async function loadReport(force = false) {
     $("refresh-stamp").textContent = "更新于 " + new Date(report.meta.scannedAt).toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
     fillFilters();
     render();
-    const countIssues = report.meta.warnings?.length || 0;
-    if (countIssues) notify("扫描提醒：" + report.meta.warnings.join("；"));
+    // Successful session merges must never appear as warning banners,
+    // including in reports from an older local server process.
+    const warnings = (report.meta.warnings || []).filter(message =>
+      !/^同 ID 会话已归并 \d+ 个有独立用量的分段：/.test(message));
+    if (warnings.length) notify("扫描提醒：" + warnings.join("；"));
     else if (report.meta.malformedLines) notify("已忽略 " + fmt(report.meta.malformedLines) + " 行格式无效的日志。其他数据仍可查看。");
     else notify("");
   } catch (e) { notify("读取失败：" + e.message, true); }
@@ -715,8 +718,6 @@ function render() {
     " 组模型/日期用量 · 本次扫描：" + fmt(meta.fullScans || 0) + " 完整，" +
     fmt(meta.resumedFiles || 0) + " 续读，" + fmt(meta.cacheHits || 0) + " 缓存，" +
     fmt(meta.compressedFiles || 0) + " 个压缩归档" +
-    (meta.forkHeadersDetected ? " · 识别 " + fmt(meta.forkHeadersDetected) + " 份分叉日志" : "") +
-    (meta.mergedSegments ? " · 归并 " + fmt(meta.mergedSegments) + " 个独立分段" : "") +
     (meta.conflictingSources ? " · " + fmt(meta.conflictingSources) + " 份重叠冲突日志" : "") +
     (meta.historicalSessions ? " · " + fmt(meta.historicalSessions) + " 个历史缓存会话" : "");
   renderMetrics(rows);

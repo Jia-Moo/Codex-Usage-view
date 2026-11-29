@@ -2,6 +2,16 @@
 
 All notable changes are documented here. Versions follow the version in `package.json`.
 
+## [0.6.2] — 2026-11-29
+
+### Changed / 优化
+
+- Do not treat successful same-ID segment reconciliation as a scanner warning.
+- Hide verbose successful-merge messages, including those returned by older local server versions.
+- Remove routine merge/fork counters from the top subtitle; preserve structured diagnostics in API metadata.
+- Keep meaningful scan failures and overlapping-source conflicts visible.
+- Add regression coverage for the warning-banner behavior. No changes to usage accounting or index format.
+
 ## [0.6.1] — 2026-11-29
 
 ### Added / 新增

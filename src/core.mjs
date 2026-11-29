@@ -318,9 +318,9 @@ function mergeSessionSources(id, entries, warnings, { diagnose = true } = {}) {
   result.duplicateEventsRemoved = duplicateEvents;
   result.conflictingSources = conflictingSources;
   delete result._events; // Never send or retain event fingerprints in the UI summary.
-  if (diagnose && accepted.length > 1) {
-    warnings.push("同 ID 会话已归并 " + accepted.length + " 个有独立用量的分段：" + id.slice(0, 8));
-  }
+  // Successful reconciliation is normal behavior, not a warning.
+  // Its result remains available through segmentsMerged / mergedSegments.
+  // Keep genuine conflicts and parsing failures in warnings.
   return result;
 }
 

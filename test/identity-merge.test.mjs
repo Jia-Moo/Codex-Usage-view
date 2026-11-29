@@ -89,6 +89,8 @@ test("disjoint same-ID segments are both counted; a copied/prefix source is dedu
     assert.equal(result.mergedSegments, 1);
     assert.equal(result.duplicateEventsRemoved, 2);
     assert.equal(result.currentTotalTokens, 396);
+    assert.equal(result.warnings.length, 0,
+      "successful segment merges are informational, not scan warnings");
     // Stats are consistent across cold and cached reads.
     result = await scanCodex(root, opts(root));
     assert.equal(result.cacheHits, 3);

@@ -85,6 +85,13 @@ node src/server.mjs --hide-titles
 
 If Codex CLI, Codex App, and/or WSL use different data directories, point the scanner to the actual directory you want to analyze.
 
+## v0.6.2: Hide routine successful-merge notifications
+
+- Successfully reconciled session fragments no longer produce yellow scan-warning banners or long per-session messages.
+- The top subtitle omits routine fork/merge counts; detailed counters remain available in the local API response.
+- Genuine errors and ambiguous overlapping-session conflicts still trigger warnings.
+- No changes to token accounting, deduplication, API pricing, or the v3 index schema; no cache rebuild is needed.
+
 ## v0.6.1: Pick a specific calendar day
 
 The **Time range** dropdown now has a separate **Specific day (指定某一天)** option. Choosing it reveals just one native date picker, prefilled with the computer's current local date on first use. You may choose any valid calendar date without setting two range endpoints.
@@ -277,7 +284,7 @@ Stop the app, run `git pull origin main`, and start it again. ZIP users can down
 - [ ] Signed Windows native installer
 - [ ] Optional dark theme and localization
 
-The project is at **v0.6.1 (early release)**. It should not be treated as a financial accounting system or a definitive subscription usage record.
+The project is at **v0.6.2 (early release)**. It should not be treated as a financial accounting system or a definitive subscription usage record.
 
 ## Contributing, license, credits
 

@@ -35,7 +35,7 @@ function record(model, date, hour, input, cached, output, cost, known = true) {
     pricing: { known, usd: known ? cost : null, savedUSD: known ? 0 : null },
   };
 }
-async function boot() {
+async function boot(warnings = []) {
   const today = localDate(new Date());
   const date = new Date();
   date.setDate(date.getDate() - 1);
@@ -58,7 +58,8 @@ async function boot() {
     bucketsMap.set(key, old);
   }
   const report = {
-    meta: { scannedAt: new Date().toISOString(), warnings: [], malformedLines: 0 },
+    meta: { scannedAt: new Date().toISOString(), warnings, malformedLines: 0,
+      mergedSegments: 22, forkHeadersDetected: 37 },
     sessions: [{
       id: "test-session", title: "Synthetic chart session", project: "charts", projectPath: "/work/charts",
       started: new Date().toISOString(), lastSeen: new Date().toISOString(), turns: 2,
@@ -428,4 +429,22 @@ test("invalid custom single day shows an error and does not leak all-time data i
   els.days.callbacks.get("change")({ target: { value: "all" } });
   assert.equal(els["single-range"].classList.contains("hidden"), true);
   assert.equal(runInContext("filtered().length", context), 4);
+});
+
+
+test("successful merges stay invisible but actual scan problems still show a warning", async () => {
+  const merged = "同 ID 会话已归并 5 个有独立用量的分段：01a135f3";
+  const onlySuccess = await boot([merged]);
+  assert.equal(onlySuccess.els.notice.classList.contains("hidden"), true);
+  assert.doesNotMatch(onlySuccess.els.subtitle.textContent, /归并|分叉日志/);
+  assert.match(onlySuccess.els.subtitle.textContent, /个压缩归档/);
+
+  const mixed = await boot([merged, "无法读取 some-log.jsonl：访问被拒绝"]);
+  assert.equal(mixed.els.notice.classList.contains("hidden"), false);
+  assert.match(mixed.els.notice.textContent, /访问被拒绝/);
+  assert.doesNotMatch(mixed.els.notice.textContent, /同 ID 会话已归并/);
+
+  const serious = await boot(["同 ID 会话存在有冲突的重叠日志，未盲目相加：01a12345"]);
+  assert.equal(serious.els.notice.classList.contains("hidden"), false);
+  assert.match(serious.els.notice.textContent, /冲突的重叠日志/);
 });

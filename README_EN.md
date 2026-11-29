@@ -85,6 +85,14 @@ node src/server.mjs --hide-titles
 
 If Codex CLI, Codex App, and/or WSL use different data directories, point the scanner to the actual directory you want to analyze.
 
+## v0.7.1: Fix overlapping toolbar buttons
+
+- Fix a UI regression where the JavaScript refresh lifecycle replaced a 36px icon-only button with full-width text, causing overlap with the neighboring **Export CSV** button.
+- Keep refresh icon markup static. Use a restrained loading animation, `aria-busy`, accessible labels and hover titles for status.
+- Protect the fixed icon size and toolbar spacing at desktop and mobile breakpoints; respect reduced-motion preferences.
+- Add static and asynchronous regression tests for the layout contract and scan success/error cleanup.
+- UI only: **no changes to token accounting, prices, reconciliation, local index or networking**.
+
 ## v0.7.0: Complete UI redesign
 
 v0.7.0 prioritizes readable usage metrics and progressive disclosure. This is a UI-only restructuring: **token accounting, model rates, fork/segment merging, and the v3 usage-index schema are unchanged.**
@@ -298,7 +306,7 @@ Stop the app, run `git pull origin main`, and start it again. ZIP users can down
 - [ ] Signed Windows native installer
 - [ ] Optional dark theme and localization
 
-The project is at **v0.7.0 (early release)**. It should not be treated as a financial accounting system or a definitive subscription usage record.
+The project is at **v0.7.1 (early release)**. It should not be treated as a financial accounting system or a definitive subscription usage record.
 
 ## Contributing, license, credits
 

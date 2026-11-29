@@ -50,3 +50,26 @@ test("new stylesheet preserves responsive dual charts, visible active filters, a
   assert.match(css, /prefers-reduced-motion:reduce/);
   assert.ok(!css.includes("@import"), "theme must not fetch external CSS");
 });
+
+
+test("refresh button remains icon-only in markup and during asynchronous scans", async () => {
+  const html = await load("index.html");
+  const app = await load("app.js");
+  const css = await load("design.css");
+  const button = html.match(/<button id="refresh"[^>]*>(.*?)<\/button>/s);
+  assert.ok(button, "refresh action must exist");
+  assert.match(button[0], /aria-label="刷新日志"/);
+  assert.match(button[0], /aria-busy="false"/);
+  assert.match(button[1], /class="refresh-glyph"/);
+  assert.doesNotMatch(button[1], /刷新日志|正在扫描/);
+  assert.match(app, /function setRefreshLoading\(loading\)/);
+  assert.match(app, /setRefreshLoading\(true\)/);
+  assert.match(app, /setRefreshLoading\(false\)/);
+  assert.doesNotMatch(app, /\$\("refresh"\)\.textContent\s*=/,
+    "a fixed-width button must not gain visible text after refresh");
+  assert.match(css, /\.topbar \.top-actions \.icon-action\{/);
+  assert.match(css, /min-width:36px;/);
+  assert.match(css, /max-width:36px;/);
+  assert.match(css, /overflow:hidden;/);
+  assert.match(css, /icon-action\.is-loading \.refresh-glyph/);
+});

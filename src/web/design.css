@@ -384,3 +384,55 @@ body{background:var(--canvas);color:var(--ink)}
     transition:none!important
   }
 }
+
+
+/* v0.7.1 — fix the icon-only refresh action and adjacent Export button.
+ * The refresh control always contains one glyph; status is exposed via
+ * aria-label, aria-busy and the glyph animation, never by expanding text.
+ */
+.topbar .top-actions{
+  display:flex;
+  flex:0 0 auto;
+  flex-wrap:nowrap;
+  align-items:center;
+  justify-content:flex-end;
+  gap:9px;
+  min-width:0;
+}
+.topbar .top-actions .small-mark,
+.topbar .top-actions .button{flex-shrink:0;white-space:nowrap}
+.topbar .top-actions .icon-action{
+  display:inline-flex;
+  justify-content:center;
+  align-items:center;
+  flex:0 0 36px;
+  width:36px;
+  min-width:36px;
+  max-width:36px;
+  height:36px;
+  padding:0;
+  overflow:hidden;
+  line-height:1;
+}
+.refresh-glyph{
+  display:inline-block;
+  font-size:21px;
+  line-height:1;
+  transform-origin:50% 50%;
+}
+@keyframes refresh-glyph-rotate{to{transform:rotate(360deg)}}
+.icon-action.is-loading .refresh-glyph{
+  animation:refresh-glyph-rotate 1s linear infinite;
+}
+@media(max-width:790px){
+  .topbar .top-actions{
+    width:auto;
+    margin-left:auto;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  .icon-action.is-loading .refresh-glyph{
+    animation:none;
+    opacity:.55;
+  }
+}

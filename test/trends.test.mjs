@@ -523,3 +523,33 @@ test("the 24-hour table is preserved in a closed native details section", async 
   assert.match(html, /23:00–23:59/);
   assert.match(html, /class="overview-model-row"/);
 });
+
+
+test("refresh icon is stable across loading, success and failure", async () => {
+  const { els, context } = await boot();
+  // The mocked DOM starts without a text node; refresh must never insert one.
+  const label = els.refresh.textContent;
+  assert.equal(els.refresh.attributes["aria-busy"], "false");
+  assert.equal(els.refresh.classList.contains("is-loading"), false);
+  runInContext("setRefreshLoading(true)", context);
+  assert.equal(els.refresh.disabled, true);
+  assert.equal(els.refresh.attributes["aria-busy"], "true");
+  assert.equal(els.refresh.attributes["aria-label"], "正在扫描日志");
+  assert.equal(els.refresh.classList.contains("is-loading"), true);
+  assert.equal(els.refresh.textContent, label);
+  runInContext("setRefreshLoading(false)", context);
+  assert.equal(els.refresh.disabled, false);
+  assert.equal(els.refresh.attributes["aria-busy"], "false");
+  assert.equal(els.refresh.attributes["aria-label"], "刷新日志");
+  assert.equal(els.refresh.classList.contains("is-loading"), false);
+  assert.equal(els.refresh.textContent, label);
+
+  // The same cleanup must happen after a rejected HTTP request.
+  context.fetch = async () => { throw new Error("synthetic network failure"); };
+  const failed = runInContext("loadReport(true)", context);
+  await failed;
+  assert.equal(els.refresh.disabled, false);
+  assert.equal(els.refresh.attributes["aria-busy"], "false");
+  assert.equal(els.refresh.textContent, label);
+  assert.match(els.notice.textContent, /synthetic network failure/);
+});

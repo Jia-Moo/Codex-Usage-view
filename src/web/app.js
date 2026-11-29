@@ -122,11 +122,20 @@ async function request(url, init = {}) {
   if (!res.ok) throw Error(json.error || res.statusText);
   return json;
 }
+function setRefreshLoading(loading) {
+  const button = $("refresh");
+  button.disabled = loading;
+  button.classList.toggle("is-loading", loading);
+  button.setAttribute("aria-label", loading ? "正在扫描日志" : "刷新日志");
+  button.setAttribute("title", loading ? "正在扫描日志…" : "刷新日志");
+  button.setAttribute("aria-busy", String(loading));
+  // Keep the icon markup intact: never replace a fixed-width icon button
+  // with the full "刷新日志" label, which used to overlap Export CSV.
+}
 async function loadReport(force = false) {
   if (state.loading) return;
   state.loading = true;
-  $("refresh").disabled = true;
-  $("refresh").textContent = "正在扫描…";
+  setRefreshLoading(true);
   try {
     const [report, prices] = await Promise.all([request("/api/report" + (force ? "?refresh=1" : "")), request("/api/prices")]);
     state.report = report; state.prices = prices;
@@ -144,7 +153,10 @@ async function loadReport(force = false) {
     else if (report.meta.malformedLines) notify("已忽略 " + fmt(report.meta.malformedLines) + " 行格式无效的日志。其他数据仍可查看。");
     else notify("");
   } catch (e) { notify("读取失败：" + e.message, true); }
-  finally { state.loading = false; $("refresh").disabled = false; $("refresh").textContent = "↻ 刷新日志"; }
+  finally {
+    state.loading = false;
+    setRefreshLoading(false);
+  }
 }
 function fillFilters() {
   const sessions = state.report?.sessions || [];

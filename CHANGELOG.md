@@ -2,6 +2,17 @@
 
 All notable changes are documented here. Versions follow the version in `package.json`.
 
+## [0.7.1] — 2026-11-29
+
+### Fixed / 修复
+
+- Prevent the icon-only refresh button from expanding its content to a full text label after loading and overlapping **Export CSV**.
+- Keep a fixed 36px refresh control; preserve its icon for all scan states.
+- Use accessible busy labels and optional rotation while scanning, honoring reduced-motion settings.
+- Normalize topbar button flex sizing and responsive spacing.
+- Add tests for the toolbar DOM/CSS contract, loading states, and rejected report requests.
+- No changes to the Codex log parser, API pricing, or v3 local index.
+
 ## [0.7.0] — 2026-11-29
 
 ### UI redesign / 界面重构

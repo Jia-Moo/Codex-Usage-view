@@ -819,6 +819,8 @@ function render() {
     "\n压缩归档：" + fmt(meta.compressedFiles || 0) +
     " · 归并分段：" + fmt(meta.mergedSegments || 0) +
     "\n历史缓存：" + fmt(meta.historicalSessions || 0) +
+    " · 待核对旧路径：" + fmt(meta.missingFiles || 0) +
+    (meta.retiredMissingFiles ? " · 已核验旧路径：" + fmt(meta.retiredMissingFiles) : "") +
     " · 重叠冲突：" + fmt(meta.conflictingSources || 0) +
     "\n扫描时间：" + (meta.scannedAt ? new Date(meta.scannedAt).toLocaleString("zh-CN") : "未知");
   renderMetrics(rows);

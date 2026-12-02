@@ -2,7 +2,8 @@
  * Read-only Codex session analyzer. Supports large files and append-only
  * resumption without retaining full prompts, tool output, or source code.
  */
-import { opendir, stat } from "node:fs/promises";
+import { copyFile, opendir, stat } from "node:fs/promises";
+import { constants as fsConstants } from "node:fs";
 import { createHash } from "node:crypto";
 import { basename, join, resolve } from "node:path";
 import { readJsonl } from "./jsonl-reader.mjs";
@@ -227,7 +228,7 @@ function overlapping(a, b) {
  * overlapping sequences without shared fingerprints are not blindly added:
  * retain the most complete source and report a conflict for investigation.
  */
-function mergeSessionSources(id, entries, warnings, { diagnose = true } = {}) {
+function mergeSessionSources(id, entries, warnings, { diagnose = true, onAcceptedEvent = null } = {}) {
   if (!entries.length) return null;
   const sources = [...entries].sort((a, b) =>
     totalTokens(b.usage) - totalTokens(a.usage) ||
@@ -282,6 +283,7 @@ function mergeSessionSources(id, entries, warnings, { diagnose = true } = {}) {
       if (signatureSet.has(event.signature)) { duplicateEvents++; continue; }
       signatureSet.add(event.signature);
       selectedEvents.push(event);
+      if (onAcceptedEvent) onAcceptedEvent(event);
       newEvents++;
     }
     if (newEvents) accepted.push(candidate);
@@ -322,6 +324,65 @@ function mergeSessionSources(id, entries, warnings, { diagnose = true } = {}) {
   // Its result remains available through segmentsMerged / mergedSegments.
   // Keep genuine conflicts and parsing failures in warnings.
   return result;
+}
+
+/**
+ * Exact identity of a priced usage event. The old v3 event fingerprint
+ * intentionally excluded the model; a matching hash alone is therefore
+ * insufficient to prove the same model / cost / daily-hourly attribution.
+ */
+function usageEventKey(event) {
+  const u = event?.usage;
+  if (!event || typeof event.signature !== "string" || !event.signature ||
+      typeof event.stamp !== "string" || !event.stamp ||
+      typeof event.model !== "string" || !event.model ||
+      typeof event.date !== "string" || !event.date ||
+      !Number.isInteger(event.hour) || event.hour < 0 || event.hour > 23 ||
+      !u || !METRICS.every(field => Number.isSafeInteger(u[field]) && u[field] >= 0)) {
+    return null;
+  }
+  return JSON.stringify([event.signature, event.stamp, event.model, event.date,
+    event.hour, u.input, u.cached, u.output, u.reasoning]);
+}
+
+/** Require complete, multiplicity-aware, event-level evidence of replacement. */
+function fullyCoveredByLive(candidate, liveEvents) {
+  if (!candidate || !liveEvents) return false;
+  const events = candidate._events;
+  if (!Array.isArray(events)) return false; // legacy aggregated-only history
+  const totals = events.reduce((acc, evt) => {
+    if (evt?.usage) for (const field of METRICS) acc[field] += evt.usage[field] || 0;
+    return acc;
+  }, ZERO());
+  if (!METRICS.every(field => Number.isSafeInteger(candidate.usage?.[field]) &&
+       totals[field] === candidate.usage[field])) return false;
+  if (!events.length) return !!liveEvents.hasSession;
+  const counts = new Map();
+  for (const event of events) {
+    const key = usageEventKey(event);
+    if (!key) return false;
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  for (const [key, n] of counts) {
+    if ((liveEvents.counts.get(key) || 0) < n) return false;
+  }
+  return true;
+}
+function acceptedLiveEvidence(id, sources) {
+  if (!sources?.length) return null;
+  // Never retire historical evidence based on an unstable source or a
+  // high-water snapshot substituting for the actual current file.
+  const stable = sources.filter(source => !source._historical && !source._unstable);
+  if (!stable.length) return null;
+  const counts = new Map();
+  mergeSessionSources(id, stable, [], {
+    diagnose: false,
+    onAcceptedEvent(event) {
+      const key = usageEventKey(event);
+      if (key) counts.set(key, (counts.get(key) || 0) + 1);
+    },
+  });
+  return { hasSession: true, counts };
 }
 
 /**
@@ -448,25 +509,62 @@ export async function scanCodex(root, {
     }
   }
 
-  let missingFiles = 0, missingSessions = 0;
+  let missingFiles = 0, retiredMissingFiles = 0;
+  const unresolvedIds = new Set();
+  const evidenceById = new Map();
+  const retiredPaths = [];
   if (keepMissing) {
+    // Live sessions have already been parsed and cached. Reconcile their
+    // accepted token events before deciding whether a stale path contains
+    // any unique history. Never use a missing source to prove itself.
     for (const [file, cached] of Object.entries(oldIndex)) {
       if (nextIndex[file] || !cached?.session) continue;
+      const original = cached.highWaterSession || cached.session;
+      let evidence = evidenceById.get(original.id);
+      if (evidence === undefined) {
+        evidence = acceptedLiveEvidence(original.id, sessionSources.get(original.id));
+        evidenceById.set(original.id, evidence || null);
+      }
+      if (fullyCoveredByLive(original, evidence)) {
+        retiredMissingFiles++;
+        retiredPaths.push(file);
+        // Redundant paths are retired only from the *derived local index*.
+        // Source Codex JSONL and compressed archives remain untouched.
+        continue;
+      }
       missingFiles++;
-      const historical = structuredClone(cached.highWaterSession || cached.session);
+      unresolvedIds.add(original.id);
+      const historical = structuredClone(original);
       historical._historical = true;
       historical.file = file;
-      // This can be a moved/archived duplicate. Reuse the more complete
-      // session but do not double-count both copies.
       nextIndex[file] = { ...cached, session: historical, missing: true };
       addSource(historical);
-      missingSessions++;
     }
   }
-  if (missingSessions) warnings.push(
-    "有 " + missingSessions + " 个历史会话的原始日志当前不可访问，使用本机旧统计摘要保留用量。"
-    + "如果这是主动删除的日志，可使用 --drop-missing 清除其缓存统计。");
-  if (indexFile && !reachedLimit) {
+  const missingSessionIds = unresolvedIds.size;
+  if (missingFiles) warnings.push(
+    "有 " + missingFiles + " 条旧索引路径暂未获得完整的现场用量覆盖（涉及 " +
+    missingSessionIds + " 个会话 ID），为防漏算保留本机历史摘要。" +
+    "可能是日志迁移、部分独立分段或暂时读取失败；请先核对，不建议直接使用 --drop-missing。");
+
+  // Retiring an index key is a local data migration. Copy the original index
+  // first so users can roll back. If that backup fails, return this scan's
+  // accurate result but do not overwrite the original index.
+  let canSaveIndex = true, indexBackupFile = null;
+  if (indexFile && !reachedLimit && keepMissing && retiredPaths.length) {
+    try {
+      indexBackupFile = indexFile + ".before-prune-" +
+        new Date().toISOString().replace(/[:.]/g, "-") + ".bak";
+      await copyFile(indexFile, indexBackupFile, fsConstants.COPYFILE_EXCL);
+    } catch (error) {
+      canSaveIndex = false;
+      indexBackupFile = null;
+      warnings.push("已识别 " + retiredMissingFiles +
+        " 条完全被现存日志覆盖的旧索引路径，但无法备份旧索引，暂不写入清理结果：" +
+        String(error.message || error));
+    }
+  }
+  if (indexFile && !reachedLimit && canSaveIndex) {
     try { await saveIndex(indexFile, { root, showTitles, timeZone, entries: nextIndex }); }
     catch (error) { warnings.push("无法保存本地统计索引：" + String(error.message || error)); }
   }
@@ -503,7 +601,8 @@ export async function scanCodex(root, {
     mergedSegments: sorted.reduce((n, entry) => n + (entry.segmentsMerged || 0), 0),
     conflictingSources: sorted.reduce((n, entry) => n + (entry.conflictingSources || 0), 0),
     duplicateEventsRemoved: sorted.reduce((n, entry) => n + (entry.duplicateEventsRemoved || 0), 0),
-    missingFiles, historicalSessions: sorted.filter(s => s._historical).length,
+    missingFiles, missingSessionIds, retiredMissingFiles, indexBackupFile,
+    historicalSessions: sorted.filter(s => s._historical).length,
     sessions: sorted,
   };
 }
@@ -556,6 +655,8 @@ export function priceReport(snapshot, prices) {
       compressedFiles: snapshot.compressedFiles ?? 0,
       historicalSessions: snapshot.historicalSessions ?? 0,
       missingFiles: snapshot.missingFiles ?? 0,
+      missingSessionIds: snapshot.missingSessionIds ?? 0,
+      retiredMissingFiles: snapshot.retiredMissingFiles ?? 0,
       forkHeadersDetected: snapshot.forkHeadersDetected ?? 0,
       mergedSegments: snapshot.mergedSegments ?? 0,
       conflictingSources: snapshot.conflictingSources ?? 0,

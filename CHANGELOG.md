@@ -2,6 +2,19 @@
 
 All notable changes are documented here. Versions follow the version in `package.json`.
 
+## [0.7.3] — 2026-12-03
+
+### Fixed: false missing-session warnings / 修复历史路径误报
+
+- Audit-backed fix for stale v3 index keys caused by JSONL ↔ Zstandard format replacement or source moves.
+- Verify exact full session ID and every old event's fingerprint, timestamp, model, date, hour, input/cached/output/reasoning counters and multiplicity against *accepted live* events before retiring redundant history.
+- Do not persist fully superseded stale paths; preserve genuine independent historical segments and ambiguous/partially covered entries.
+- Correct warning terminology: distinguish unresolved old index paths from unique session IDs and successfully retired redundant paths.
+- Create a timestamped local backup of the original index before any verified pruning; skip persisting the migration if backup creation fails.
+- Cover JSONL/Zstd migration in both directions, moves, multiple stale paths sharing one ID, partial sources, mismatched models, unavailable history, parse errors, and hot-scan stability with synthetic regression tests.
+- No changes to original Codex logs, token pricing, or v3 index format.
+
+
 ## [0.7.2] — 2026-11-29
 
 ### Changed / 优化

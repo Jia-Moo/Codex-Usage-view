@@ -85,6 +85,20 @@ node src/server.mjs --hide-titles
 
 If Codex CLI, Codex App, and/or WSL use different data directories, point the scanner to the actual directory you want to analyze.
 
+## v0.7.3: Safely reconcile stale history paths without losing usage
+
+A local forensic audit found that 37 old index paths (35 unique session IDs) were being described as unavailable sessions even though their usage was already fully present in live logs: 35 JSONL files had same-name Zstandard archives, and two old compressed paths had same-name plain JSONL replacements. All archived events were already counted once; discarding these proven-redundant index keys changed total Tokens, cost and session count by **zero**.
+
+- **Evidence-based retirement:** for each stale index path, check its exact full session ID and require all its Token events to be covered by accepted *live* events. Compare per-event fingerprint, timestamp, model attribution, calendar date, hour, all four Token counters and multiplicity. Never retire on filename or aggregate totals alone.
+- **Retain unique or uncertain history:** partial replacement, disjoint historical segments, mismatched models, failed/unstable sources and summary-only entries are preserved with meaningful warnings.
+- **No repeated false alarms:** redundant missing paths are dropped from the local v3 index after verification, so subsequent scans no longer count them as missing.
+- **Clearer counters:** `missingFiles` now counts unresolved index paths; `missingSessionIds` counts their distinct full session IDs; `retiredMissingFiles` counts automatically verified redundant paths.
+- **Automatic rollback backup:** before a verified migration overwrites the existing index, make a timestamped `.before-prune-*.bak` copy in the same local directory. If backup fails, the source index is *not* overwritten.
+- **No new dependencies or source modifications:** original Codex JSONL and Zstandard files remain read-only, API-equivalent pricing remains unchanged, and the index schema stays at v3.
+
+**Privacy:** backups retain local metadata such as source paths, short optional titles and Token event fingerprints, just like the original index. You can manage these backups locally after verifying the upgrade. Do not use the broad `--drop-missing` option merely to hide harmless migration warnings; it can discard genuinely unique historical usage.
+
+
 ## v0.7.2: Display exact Total Token counts
 
 - The primary **Total Token usage** metric displays the **full comma-grouped integer**, such as `12,429,747,360`, instead of abbreviations like `12.43B` or `411.69M`.
@@ -313,7 +327,7 @@ Stop the app, run `git pull origin main`, and start it again. ZIP users can down
 - [ ] Signed Windows native installer
 - [ ] Optional dark theme and localization
 
-The project is at **v0.7.2 (early release)**. It should not be treated as a financial accounting system or a definitive subscription usage record.
+The project is at **v0.7.3 (early release)**. It should not be treated as a financial accounting system or a definitive subscription usage record.
 
 ## Contributing, license, credits
 

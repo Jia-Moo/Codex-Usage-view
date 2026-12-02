@@ -58,6 +58,8 @@ test("compressing and moving a session does not make all-time usage shrink or do
   assert.equal(after.sessions[0].historical, undefined);
   assert.equal(after.historicalSessions, 0);
   assert.equal(after.compressedFiles, 1);
+  assert.equal(after.retiredMissingFiles, 1);
+  assert.equal(after.missingFiles, 0);
   const still = await scanCodex(root, options(root));
   assert.equal(still.sessions[0].usage.input, 2000);
   assert.equal(still.cacheHits, 1);
@@ -77,7 +79,10 @@ test("missing-source summaries remain locally with an explicit warning and may b
   assert.equal(second.historicalSessions, 1);
   assert.equal(second.previousTotalTokens, 576);
   assert.equal(second.currentTotalTokens, 576);
-  assert.match(second.warnings.join(" "), /历史会话/);
+  assert.match(second.warnings.join(" "), /旧索引路径/);
+  assert.equal(second.missingFiles, 1);
+  assert.equal(second.missingSessionIds, 1);
+  assert.equal(second.retiredMissingFiles, 0);
   const cached = await scanCodex(root, options(root));
   assert.equal(cached.sessions[0].usage.input, 501);
   assert.equal(cached.historicalSessions, 1);

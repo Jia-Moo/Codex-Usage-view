@@ -7,6 +7,7 @@ import { randomBytes } from "node:crypto";
 import { spawn } from "node:child_process";
 import { scanCodex, priceReport } from "./core.mjs";
 import { loadPrices, syncPrices, saveManualPrice } from "./pricing.mjs";
+import { loadAppearance, saveAppearance } from "./appearance-store.mjs";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 const WEB_DIR = join(currentDir, "web");
@@ -93,7 +94,7 @@ export async function startServer(config = options(process.argv.slice(2))) {
         res.writeHead(200, headers({ "Content-Type": MIME.html }));
         return res.end(html);
       }
-      const assets = { "/app.js": "app.js", "/styles.css": "styles.css", "/design.css": "design.css" };
+      const assets = { "/app.js": "app.js", "/styles.css": "styles.css", "/design.css": "design.css", "/appearance.js": "appearance.js", "/appearance.css": "appearance.css" };
       if (assets[pathname] && req.method === "GET") {
         const name = assets[pathname], ext = name.split(".").pop();
         res.writeHead(200, headers({ "Content-Type": MIME[ext] }));
@@ -104,6 +105,20 @@ export async function startServer(config = options(process.argv.slice(2))) {
         if (pathname === "/api/report" && req.method === "GET") {
           const force = url.searchParams.get("refresh") === "1";
           return respond(res, 200, priceReport(await snapshot(force), (await loadPrices()).models));
+        }
+        if (pathname === "/api/appearance" && req.method === "GET") {
+          return respond(res, 200, { settings: await loadAppearance(config.appearanceFile) });
+        }
+        if (pathname === "/api/appearance" && req.method === "POST") {
+          const body = await jsonBody(req);
+          try {
+            return respond(res, 200, { settings: await saveAppearance(body, config.appearanceFile) });
+          } catch (error) {
+            if (/^无效外观配置|^外观配置格式无效/.test(error.message || "")) {
+              return fail(res, 400, error.message);
+            }
+            throw error;
+          }
         }
         if (pathname === "/api/prices" && req.method === "GET") return respond(res, 200, await loadPrices());
         if (pathname === "/api/prices/sync" && req.method === "POST") {

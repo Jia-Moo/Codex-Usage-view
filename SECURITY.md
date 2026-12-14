@@ -22,6 +22,14 @@ Codex Usage View 是本地 Codex JSONL 文件的**只读分析器**。默认不�
 
 唯一主动联网操作是点击“同步公开价格”时下载固定的 LiteLLM GitHub Raw JSON。网络请求不会发送本机会话 ID、模型清单、项目目录、用户提示词或认证 Token。IP 等常规连接元数据仍可能被对方获知。
 
+### 外观配置
+
+从 v0.8.0 开始，外观设置会保存在浏览器同源 `localStorage`（键名 `codex-usage-view.appearance.v1`）以及用户本机 `~/.codex-usage-view/appearance.json` 中。由于程序默认使用随机回环端口，本机文件可以跨端口、跨浏览器重启恢复主题偏好。保存的字段仅包含预设、主题色、背景模式、动态开关、动画强度、毛玻璃强度与布局密度；不包含 Token、项目、会话文本或登录信息。
+
+`GET/POST /api/appearance` 采用与其他 `/api/` 相同的本机随机访问凭据、Host 校验、CSP、无 CORS 策略，只有 127.0.0.1 的当前服务会读取或修改用户外观文件。配置写入使用临时文件及原子替换。动态背景为本地 CSS，不需要第三方资源或联网。
+
+如要清除外观偏好，可删除上述 `appearance.json`，并清理浏览器对应本机站点的 `localStorage` 项；请勿混淆外观文件、Token 统计索引和 Codex 原始日志。
+
 ### 本地存储
 
 ~/.codex-usage-view/prices.json 保存用户修改或同步的价格数字。

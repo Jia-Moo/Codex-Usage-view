@@ -39,7 +39,7 @@ Codex Usage View answers these questions by parsing the logs already stored on y
 | Incremental index | Reuse unchanged file summaries, resume append-only logs and reparse changed/truncated ones |
 | Export | Local CSV export suitable for Excel |
 | Usage and cost trends | Side-by-side charts with hover zoom, linked-model highlighting, detailed floating inspector and hourly detail |
-| Local-first UI | Simple browser dashboard served from `127.0.0.1`; no frontend build toolchain |
+| Local-first UI | Responsive dashboard with six appearance presets, accent colors, optional ambient CSS backgrounds, glass materials and local preference persistence |
 
 ## Quick start
 
@@ -84,6 +84,21 @@ node src/server.mjs --hide-titles
 ~~~
 
 If Codex CLI, Codex App, and/or WSL use different data directories, point the scanner to the actual directory you want to analyze.
+
+## v0.8.0: Appearance presets, colors, ambient backgrounds, and glass materials
+
+Open **Appearance (外观设置)** from the left navigation to personalize the local dashboard without changing analytics.
+
+- **Six presets**: Quiet Default, Cool Business, Forest, Minimal Sci-Fi (dark), Elegant Oriental Paper, and Solid Minimal. Presets provide a starting point; every background, accent, and material can be adjusted independently.
+- **Eight accent colors plus Auto**: Green, Teal, Blue Gray, Cyan, Amber, Red Brown, Purple Gray, and Graphite. Model-series colors in Token and API-cost charts are intentionally not affected.
+- **Eight background options**: solid, static gradient, slowly animated ambient light, subtle texture, glass scene, oriental paper, restrained sci-fi microgrid/stars, and no decorations. All effects use local CSS, no external imagery, fonts, particles, or 3D libraries.
+- **Motion and glass controls**: independent animation toggle, off/subtle/normal motion levels, off/light/medium/strong glass blur. Honors system `prefers-reduced-motion` automatically.
+- **Comfortable or compact layout density** independent of the theme. Existing trend interactions, tooltips, hourly views and analytics tabs remain available.
+- **Reliable persistence across restarts**: browser `localStorage` applies preferences instantly; a protected same-origin `/api/appearance` endpoint saves the appearance-only settings to `~/.codex-usage-view/appearance.json`. This matters because the app normally binds to a random local port.
+- **Reset**: click **Restore defaults** at the bottom of the Appearance dialog. To erase appearance preferences, remove the local `appearance.json` file and the browser site's `codex-usage-view.appearance.v1` localStorage entry. Do not delete Codex logs or the usage index.
+
+**Privacy**: these preference records contain only theme identifiers, background/motion/glass preferences and layout density—no session data, model usage, credentials or token counts. Theme assets are local; the new appearance API never connects to the public internet.
+
 
 ## v0.7.3: Safely reconcile stale history paths without losing usage
 
@@ -327,7 +342,7 @@ Stop the app, run `git pull origin main`, and start it again. ZIP users can down
 - [ ] Signed Windows native installer
 - [ ] Optional dark theme and localization
 
-The project is at **v0.7.3 (early release)**. It should not be treated as a financial accounting system or a definitive subscription usage record.
+The project is at **v0.8.0 (early release)**. It should not be treated as a financial accounting system or a definitive subscription usage record.
 
 ## Contributing, license, credits
 

@@ -2,6 +2,24 @@
 
 All notable changes are documented here. Versions follow the version in `package.json`.
 
+## [0.8.0] — 2026-12-14
+
+### Added / 新增
+
+- A native **Appearance** dialog with live previews for six theme presets: Quiet, Business, Forest, Sci-Fi (dark), Oriental paper, and Solid Minimal.
+- Eight independently selectable accent colors and an automatic preset color.
+- Eight background modes: solid, gradient, subtle animated ambient light, texture, glass scene, paper, sci-fi stars/grid and no decoration.
+- Optional CSS-only motion, off/subtle/normal intensity, four glass blur levels, and compact/comfortable density.
+- Respect system `prefers-reduced-motion`; static colors and charts remain available when animations are disabled.
+- Persist settings instantly in the browser and in a local profile file through a token-protected same-origin `/api/appearance` GET/POST endpoint, ensuring themes survive randomly assigned HTTP ports.
+- New `src/web/appearance.js`, `src/web/appearance.css` and `src/appearance-store.mjs`; no external assets, fonts or npm packages.
+- Tests for preset switches, persistence and reload, validation, reduced motion, reset, HTTP security, and existing dashboard functionality.
+
+### Safety and compatibility
+
+- No changes to Codex JSONL parsing, session merging, token accounting, pricing calculations, v3 usage indexes or CSV results.
+- Appearance data contains no Codex sessions, source paths, API keys or credentials and is never sent to third-party services.
+
 ## [0.7.3] — 2026-12-03
 
 ### Fixed: false missing-session warnings / 修复历史路径误报

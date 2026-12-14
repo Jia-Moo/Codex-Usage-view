@@ -8,9 +8,16 @@
   <title>Codex Usage · Local Analytics</title>
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/design.css">
+  <link rel="stylesheet" href="/appearance.css">
+  <script src="/appearance.js"></script>
   <script src="/app.js" type="module" defer></script>
 </head>
 <body>
+  <div class="ambient-scene" aria-hidden="true">
+    <span class="ambient-orb ambient-orb--one"></span>
+    <span class="ambient-orb ambient-orb--two"></span>
+    <span class="ambient-orb ambient-orb--three"></span>
+  </div>
   <div class="shell">
     <aside class="sidebar">
       <div class="brand">
@@ -24,11 +31,14 @@
         <button class="nav-item" data-page="models"><span class="nav-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9zM9 1v4m6-4v4M9 19v4m6-4v4M1 9h4M1 15h4m14-6h4m-4 6h4"/></svg></span>模型分析</button>
         <button class="nav-item" data-page="sessions"><span class="nav-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 5h14M7 12h14M7 19h14"/><circle cx="3" cy="5" r="1" fill="currentColor"/><circle cx="3" cy="12" r="1" fill="currentColor"/><circle cx="3" cy="19" r="1" fill="currentColor"/></svg></span>会话明细</button>
         <button class="nav-item" data-page="pricing"><span class="nav-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20M17 6.4C16 5.5 14.3 5 12 5c-3 0-5 1.5-5 4 0 5 10 2 10 7 0 2.5-2 4-5 4-2.3 0-4.3-.7-5.5-2"/></svg></span>API 价格</button>
+        <button class="nav-item appearance-nav" id="open-appearance" type="button" aria-haspopup="dialog" aria-controls="appearance-dialog">
+          <span class="nav-glyph"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/></svg></span>外观设置
+        </button>
       </nav>
       <div class="sidebar-foot">
         <div class="private-note"><span class="status-led"></span> 本机运行</div>
         <p>数据仅在此设备处理</p>
-        <small>v0.7.3</small>
+        <small>v0.8.0</small>
       </div>
     </aside>
     <main class="main">
@@ -94,6 +104,123 @@
     </main>
   </div>
   <div id="trend-tooltip" class="trend-tooltip" role="tooltip" aria-hidden="true"></div>
+  <dialog id="appearance-dialog" class="appearance-dialog" aria-labelledby="appearance-title" aria-describedby="appearance-summary">
+    <header class="appearance-header">
+      <div>
+        <div class="appearance-kicker">Personalize · Appearance</div>
+        <h2 id="appearance-title">外观设置</h2>
+        <p id="appearance-summary">选择你喜欢的视觉氛围。数据始终是主角。</p>
+      </div>
+      <button type="button" id="close-appearance" class="appearance-close" aria-label="关闭外观设置">×</button>
+    </header>
+    <div class="appearance-body">
+      <section class="appearance-section" aria-labelledby="appearance-presets-title">
+        <div class="appearance-section-heading">
+          <h3 id="appearance-presets-title">风格预设</h3>
+          <span class="appearance-hint">选择预设后还可以单独调整颜色、背景与材质</span>
+        </div>
+        <div class="appearance-preset-grid" role="group" aria-label="外观预设">
+          <button type="button" class="appearance-preset" data-appearance-preset="quiet" aria-pressed="false">
+            <span class="appearance-preset-visual preview-quiet" aria-hidden="true"></span>
+            <span class="appearance-preset-label">素雅默认</span>
+            <span class="appearance-preset-description">清新、专业，微弱流动光影</span>
+          </button>
+          <button type="button" class="appearance-preset" data-appearance-preset="business" aria-pressed="false">
+            <span class="appearance-preset-visual preview-business" aria-hidden="true"></span>
+            <span class="appearance-preset-label">冷灰商务</span>
+            <span class="appearance-preset-description">结构清晰，沉静无动态</span>
+          </button>
+          <button type="button" class="appearance-preset" data-appearance-preset="forest" aria-pressed="false">
+            <span class="appearance-preset-visual preview-forest" aria-hidden="true"></span>
+            <span class="appearance-preset-label">森系低饱和</span>
+            <span class="appearance-preset-description">柔和雾绿与自然光晕</span>
+          </button>
+          <button type="button" class="appearance-preset" data-appearance-preset="scifi" aria-pressed="false">
+            <span class="appearance-preset-visual preview-scifi" aria-hidden="true"></span>
+            <span class="appearance-preset-label">科幻极简</span>
+            <span class="appearance-preset-description">深色科技感，克制微光</span>
+          </button>
+          <button type="button" class="appearance-preset" data-appearance-preset="oriental" aria-pressed="false">
+            <span class="appearance-preset-visual preview-oriental" aria-hidden="true"></span>
+            <span class="appearance-preset-label">古风雅致</span>
+            <span class="appearance-preset-description">宣纸米白、墨青与纸纹</span>
+          </button>
+          <button type="button" class="appearance-preset" data-appearance-preset="minimal" aria-pressed="false">
+            <span class="appearance-preset-visual preview-minimal" aria-hidden="true"></span>
+            <span class="appearance-preset-label">纯色极简</span>
+            <span class="appearance-preset-description">无纹理，专注数字阅读</span>
+          </button>
+        </div>
+      </section>
+      <section class="appearance-section" aria-labelledby="appearance-accent-title">
+        <div class="appearance-section-heading">
+          <h3 id="appearance-accent-title">主题色</h3>
+          <span class="appearance-hint">与模型图表颜色互不干扰</span>
+        </div>
+        <div class="appearance-swatch-grid" role="group" aria-label="选择主题色">
+          <button type="button" class="appearance-swatch" data-appearance-accent="auto" aria-label="跟随预设" title="跟随预设" aria-pressed="false"></button>
+          <button type="button" class="appearance-swatch" data-appearance-accent="green" aria-label="雾绿" title="雾绿" aria-pressed="false" style="--swatch-color:#426e53"></button>
+          <button type="button" class="appearance-swatch" data-appearance-accent="teal" aria-label="墨青" title="墨青" aria-pressed="false" style="--swatch-color:#397c78"></button>
+          <button type="button" class="appearance-swatch" data-appearance-accent="bluegray" aria-label="蓝灰" title="蓝灰" aria-pressed="false" style="--swatch-color:#536c8a"></button>
+          <button type="button" class="appearance-swatch" data-appearance-accent="cyan" aria-label="深青" title="深青" aria-pressed="false" style="--swatch-color:#287d98"></button>
+          <button type="button" class="appearance-swatch" data-appearance-accent="amber" aria-label="琥珀" title="琥珀" aria-pressed="false" style="--swatch-color:#9b733c"></button>
+          <button type="button" class="appearance-swatch" data-appearance-accent="redbrown" aria-label="绛红" title="绛红" aria-pressed="false" style="--swatch-color:#9b5e57"></button>
+          <button type="button" class="appearance-swatch" data-appearance-accent="purplegray" aria-label="紫灰" title="紫灰" aria-pressed="false" style="--swatch-color:#766b92"></button>
+          <button type="button" class="appearance-swatch" data-appearance-accent="graphite" aria-label="石墨" title="石墨" aria-pressed="false" style="--swatch-color:#4c5554"></button>
+        </div>
+      </section>
+      <section class="appearance-section" aria-labelledby="appearance-detail-title">
+        <div class="appearance-section-heading">
+          <h3 id="appearance-detail-title">背景与材质</h3>
+          <span class="appearance-hint">所有装饰效果都在图表下方</span>
+        </div>
+        <div class="appearance-settings-grid">
+          <label class="appearance-field" for="appearance-background"><span>背景模式</span>
+            <select id="appearance-background">
+              <option value="solid">纯色背景</option>
+              <option value="gradient">静态渐变</option>
+              <option value="ambient">优雅动态光影</option>
+              <option value="texture">低对比轻纹理</option>
+              <option value="glass">玻璃光影场景</option>
+              <option value="paper">宣纸质感</option>
+              <option value="stars">科幻微光网格</option>
+              <option value="none">关闭背景装饰</option>
+            </select>
+          </label>
+          <label class="appearance-field" for="appearance-glass"><span>毛玻璃强度</span>
+            <select id="appearance-glass">
+              <option value="off">关闭 · 完全不透明</option>
+              <option value="light">轻度 · 清晰优先</option>
+              <option value="medium">标准 · 柔和通透</option>
+              <option value="strong">较强 · 更多环境透出</option>
+            </select>
+          </label>
+          <label class="appearance-field" for="appearance-intensity"><span>动态强度</span>
+            <select id="appearance-intensity">
+              <option value="off">关闭</option>
+              <option value="subtle">微弱 · 推荐</option>
+              <option value="normal">标准 · 缓慢流动</option>
+            </select>
+          </label>
+          <label class="appearance-field" for="appearance-density"><span>信息密度</span>
+            <select id="appearance-density">
+              <option value="comfortable">舒展 · 默认</option>
+              <option value="compact">紧凑 · 一屏更多内容</option>
+            </select>
+          </label>
+        </div>
+        <div class="appearance-switch-row">
+          <label for="appearance-motion">启用动态背景</label>
+          <input id="appearance-motion" type="checkbox" checked>
+        </div>
+        <p id="appearance-status" class="appearance-status" role="status">配置将保存在本机浏览器。</p>
+      </section>
+    </div>
+    <footer class="appearance-footer">
+      <small id="appearance-effective">当前：浅色 · 微动画 · 毛玻璃 轻</small>
+      <button id="reset-appearance" type="button" class="appearance-reset">恢复默认设置</button>
+    </footer>
+  </dialog>
   <dialog id="details" class="detail-dialog">
     <div class="dialog-head"><div><span class="eyebrow">SESSION INSPECTOR</span><h2 id="details-title">会话详情</h2></div><button class="icon-button" id="close-details" aria-label="关闭">✕</button></div>
     <div id="details-body"></div>

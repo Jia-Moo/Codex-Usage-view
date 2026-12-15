@@ -60,7 +60,7 @@ test("token deltas are grouped into local calendar hours by model without duplic
   assert.equal(report.sessions[0].usage.input, hours.reduce((sum, bucket) => sum + bucket.usage.input, 0));
 }));
 
-test("v1 index is rejected and v2 hourly rollups survive cache hits and append-resume", () => sandbox(async root => {
+test("v1 index is rejected and v4 hourly rollups survive cache hits and append-resume", () => sandbox(async root => {
   const dir = join(root, "sessions");
   await mkdir(dir);
   const file = join(dir, "rollout-hourly.jsonl");
@@ -80,7 +80,7 @@ test("v1 index is rejected and v2 hourly rollups survive cache hits and append-r
   assert.equal(first.fullScans, 1);
   assert.equal(first.sessions[0].hours.length, 1);
   assert.equal(first.sessions[0].usage.input, 100);
-  assert.equal(JSON.parse(await readFile(indexFile, "utf8")).version, 3);
+  assert.equal(JSON.parse(await readFile(indexFile, "utf8")).version, 4);
   const cached = await scanCodex(root, options);
   assert.equal(cached.cacheHits, 1);
   assert.equal(cached.sessions[0].hours.length, 1);

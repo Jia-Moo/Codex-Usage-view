@@ -196,3 +196,40 @@ test("graph rejects cycles, missing parents and date-trimmed spans without dupli
   assert.equal(unknown.aggregate.missing, 1);
   assert.equal(unknown.aggregate.usage.input, 10);
 });
+
+
+test("fork copies of ancestor token events are removed only with copied-header plus exact event identity", () =>
+  sandbox(async root => {
+    const folder = join(root, "sessions");
+    const ancestor = ids.root, child = ids.one, independent = ids.two;
+    const meta = (id, agentSource = "vscode") =>
+      rec("10:00:00", "session_meta", { id, cwd: "/work/robot", source: agentSource }) +
+      rec("10:00:01", "turn_context", { model: "gpt-test" });
+    const original = call("10:05:00", 100, 20, 10);
+    await writeFile(join(folder, "rollout-" + ancestor + ".jsonl"), meta(ancestor) + original);
+    // The copied session_meta is explicit evidence of an inherited prefix.
+    await writeFile(join(folder, "rollout-" + child + ".jsonl"),
+      meta(child, source(ancestor, 1, "copy-fork")) +
+      rec("10:00:02", "session_meta", { id: ancestor, cwd: "/work/old" }) +
+      original + call("10:06:00", 120, 30, 12));
+    // Coincidentally identical usage with no copied header must NOT be dropped.
+    await writeFile(join(folder, "rollout-" + independent + ".jsonl"),
+      meta(independent, source(ancestor, 1, "independent")) + original);
+    const opts = { indexFile: join(root, "index-v4.json"), showTitles: true };
+    let report = await scanCodex(root, opts);
+    assert.equal(report.inheritedEventsRemoved, 1);
+    assert.equal(report.sessions.find(s => s.id === child).usage.input, 20);
+    assert.equal(report.sessions.find(s => s.id === child).usage.output, 2);
+    assert.equal(report.sessions.find(s => s.id === child).inheritedEventsRemoved, 1);
+    assert.equal(report.sessions.find(s => s.id === independent).usage.input, 100);
+    assert.equal(report.currentTotalTokens, 242);
+    const priced = priceReport(report, prices);
+    const graph = C.analyze(priced.sessions, rowsOf(priced));
+    assert.equal(graph.nodes.get(ancestor).inclusive.usage.input, 220);
+    assert.equal(priced.meta.inheritedEventsRemoved, 1);
+    report = await scanCodex(root, opts);
+    assert.equal(report.cacheHits, 3);
+    assert.equal(report.inheritedEventsRemoved, 1);
+    assert.equal(report.previousTotalTokens, report.currentTotalTokens);
+    assert.doesNotMatch(report.warnings.join(" "), /总 Token 比上次本机索引减少/);
+  }));

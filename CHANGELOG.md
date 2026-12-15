@@ -8,6 +8,7 @@ All notable changes are documented here. Versions follow the version in `package
 
 - Verified parent-child Agent lineage using Codex `session_meta.source.subagent.thread_spawn.parent_thread_id`, including nested agents, missing-parent diagnostics and cycle rejection.
 - Separate **direct session costs** and **inclusive descendant task costs**, following the same active time, project, model and pricing filters without double-counting.
+- Deduplicate proven ancestor event copies within forked child sessions only when both a copied ancestor header and exact usage-event identity are present; retain independent parallel Agent usage.
 - Multi-lane Agent Gantt chart using recorded task-start/finish turn intervals; open turns and timestamp-only fallbacks are visually distinct; verified peak concurrency uses closed turns.
 - Observed `spawn_agent` delegation names/times are shown independently when child thread IDs are unavailable; no speculative costs are assigned.
 - Task attribution CSV with parent/root IDs, depths, usage, known-price subtotal and missing-price indicators.

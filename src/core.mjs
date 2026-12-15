@@ -388,6 +388,53 @@ function usageEventKey(event) {
     event.hour, u.input, u.cached, u.output, u.reasoning]);
 }
 
+/**
+ * A fork may persist an ancestor's exact usage events inside a rollout with
+ * another session ID. Subtract only when BOTH a copied session_meta header
+ * identifies that ancestor AND full model/timestamp/usage event identity agrees.
+ * Distinct concurrent agents are never deduplicated merely for overlapping.
+ */
+function reconcileInheritedCopies(sessions, eventsBySession) {
+  let removedTotal = 0;
+  const byId = new Map(sessions.map(session => [session.id, session]));
+  for (const session of sessions) {
+    const copied = session._checkpoint?.copiedParentIds || [];
+    if (!copied.length) continue;
+    const parentKeys = new Set();
+    for (const id of copied) {
+      if (id === session.id || !byId.has(id)) continue;
+      for (const event of eventsBySession.get(id) || []) {
+        const key = usageEventKey(event);
+        if (key) parentKeys.add(key);
+      }
+    }
+    if (!parentKeys.size) continue;
+    const originals = eventsBySession.get(session.id) || [];
+    const retained = originals.filter(event => !parentKeys.has(usageEventKey(event)));
+    const removed = originals.length - retained.length;
+    if (!removed) continue;
+    const daily = new Map(), hourly = new Map();
+    for (const event of retained) {
+      const dkey = JSON.stringify([event.model, event.date]);
+      const hkey = JSON.stringify([event.model, event.date, event.hour]);
+      const day = daily.get(dkey) || { model: event.model, date: event.date, usage: ZERO() };
+      day.usage = addUsage(day.usage, event.usage);
+      daily.set(dkey, day);
+      const hour = hourly.get(hkey) || { model: event.model, date: event.date, hour: event.hour, usage: ZERO() };
+      hour.usage = addUsage(hour.usage, event.usage);
+      hourly.set(hkey, hour);
+    }
+    session.buckets = [...daily.values()].sort((a, b) =>
+      a.date.localeCompare(b.date) || a.model.localeCompare(b.model));
+    session.hours = [...hourly.values()].sort((a, b) =>
+      a.date.localeCompare(b.date) || a.hour - b.hour || a.model.localeCompare(b.model));
+    session.usage = session.buckets.reduce((sum, item) => addUsage(sum, item.usage), ZERO());
+    session.inheritedEventsRemoved = removed;
+    removedTotal += removed;
+  }
+  return removedTotal;
+}
+
 /** Require complete, multiplicity-aware, event-level evidence of replacement. */
 function fullyCoveredByLive(candidate, liveEvents) {
   if (!candidate || !liveEvents) return false;
@@ -611,9 +658,14 @@ export async function scanCodex(root, {
     try { await saveIndex(indexFile, { root, showTitles, timeZone, entries: nextIndex }); }
     catch (error) { warnings.push("无法保存本地统计索引：" + String(error.message || error)); }
   }
-  const sorted = [...sessionSources.entries()].map(([id, entries]) =>
-    mergeSessionSources(id, entries, warnings)).sort((a, b) =>
-    (b.lastSeen || "").localeCompare(a.lastSeen || ""));
+  const currentEvents = new Map();
+  const sorted = [...sessionSources.entries()].map(([id, entries]) => {
+    const events = [];
+    const summary = mergeSessionSources(id, entries, warnings, { onAcceptedEvent: event => events.push(event) });
+    currentEvents.set(id, events);
+    return summary;
+  }).sort((a, b) => (b.lastSeen || "").localeCompare(a.lastSeen || ""));
+  const inheritedEventsRemoved = reconcileInheritedCopies(sorted, currentEvents);
   const previousBySession = new Map();
   for (const cached of Object.values(oldIndex)) {
     const entry = cached?.highWaterSession || cached?.session;
@@ -623,9 +675,17 @@ export async function scanCodex(root, {
       previousBySession.set(entry.id, sources);
     }
   }
-  const previousTotalTokens = [...previousBySession.entries()].reduce(
-    (sum, [id, entries]) => sum + totalTokens(
-      mergeSessionSources(id, entries, [], { diagnose: false })?.usage), 0);
+  const oldEvents = new Map();
+  const oldSessions = [...previousBySession.entries()].map(([id, entries]) => {
+    const events = [];
+    const result = mergeSessionSources(id, entries, [], {
+      diagnose: false, onAcceptedEvent: event => events.push(event),
+    });
+    oldEvents.set(id, events);
+    return result;
+  });
+  reconcileInheritedCopies(oldSessions, oldEvents);
+  const previousTotalTokens = oldSessions.reduce((sum, entry) => sum + totalTokens(entry.usage), 0);
   const currentTotalTokens = sorted.reduce(
     (sum, session) => sum + totalTokens(session.usage), 0);
   if (previousTotalTokens && currentTotalTokens < previousTotalTokens) {
@@ -640,7 +700,7 @@ export async function scanCodex(root, {
     previousTotalTokens, currentTotalTokens,
     malformedLines, warnings: warnings.slice(0, 40),
     cacheHits, resumedFiles, fullScans, indexedBytes, compressedFiles,
-    forkHeadersDetected,
+    forkHeadersDetected, inheritedEventsRemoved,
     mergedSegments: sorted.reduce((n, entry) => n + (entry.segmentsMerged || 0), 0),
     conflictingSources: sorted.reduce((n, entry) => n + (entry.conflictingSources || 0), 0),
     duplicateEventsRemoved: sorted.reduce((n, entry) => n + (entry.duplicateEventsRemoved || 0), 0),
@@ -685,6 +745,7 @@ export function priceReport(snapshot, prices) {
     sourceFiles: entry.sourceFiles || 1,
     segmentsMerged: entry.segmentsMerged || 0,
     conflictingSources: entry.conflictingSources || 0,
+    inheritedEventsRemoved: entry.inheritedEventsRemoved || 0,
     buckets: entry.buckets.map(bucket => ({
       ...bucket, pricing: calculateCost(bucket.usage, bucket.model, prices),
     })),
@@ -705,6 +766,7 @@ export function priceReport(snapshot, prices) {
       missingSessionIds: snapshot.missingSessionIds ?? 0,
       retiredMissingFiles: snapshot.retiredMissingFiles ?? 0,
       forkHeadersDetected: snapshot.forkHeadersDetected ?? 0,
+      inheritedEventsRemoved: snapshot.inheritedEventsRemoved ?? 0,
       mergedSegments: snapshot.mergedSegments ?? 0,
       conflictingSources: snapshot.conflictingSources ?? 0,
       duplicateEventsRemoved: snapshot.duplicateEventsRemoved ?? 0,

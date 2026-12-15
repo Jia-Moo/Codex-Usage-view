@@ -824,6 +824,7 @@ function render() {
     " · 索引命中：" + fmt(meta.cacheHits || 0) +
     "\n压缩归档：" + fmt(meta.compressedFiles || 0) +
     " · 归并分段：" + fmt(meta.mergedSegments || 0) +
+    " · 祖先复制事件去重：" + fmt(meta.inheritedEventsRemoved || 0) +
     "\n历史缓存：" + fmt(meta.historicalSessions || 0) +
     " · 待核对旧路径：" + fmt(meta.missingFiles || 0) +
     (meta.retiredMissingFiles ? " · 已核验旧路径：" + fmt(meta.retiredMissingFiles) : "") +

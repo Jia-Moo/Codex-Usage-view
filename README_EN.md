@@ -33,6 +33,7 @@ Codex Usage View answers these questions by parsing the logs already stored on y
 | Dates | Attribute usage to the event's local calendar date, or to individual hours for single-day charts |
 | Date ranges | Today, a specific calendar day, last 7/30/90/365 days, all time, or a custom inclusive start/end date |
 | Sessions | Search and inspect individual conversations, with per-model/date breakdown |
+| Agent analysis (v0.9) | Explicit parent/child lineage, direct vs inclusive task costs, concurrent turn timeline, CSV |
 | API-equivalent cost | Separate input, cached-input and output rates; a color-coded cost trend and explicit warnings for unknown prices |
 | Pricing | Bundled OpenAI Standard API prices for selected model IDs, optional LiteLLM sync, manual overrides |
 | Large JSONL logs | Streaming reader, no blanket 48 MiB file-size cutoff |
@@ -84,6 +85,19 @@ node src/server.mjs --hide-titles
 ~~~
 
 If Codex CLI, Codex App, and/or WSL use different data directories, point the scanner to the actual directory you want to analyze.
+
+## v0.9.0: Parent/child Agent trees, task cost attribution, and parallel timelines
+
+Open **Agent Analysis** in the left navigation; date, project, and model filters still apply to token/cost calculations.
+
+- **Evidence-based lineage**: only `session_meta.source.subagent.thread_spawn.parent_thread_id` establishes a parent. The optional depth, agent path, nickname, and role are used as labels. Missing parents remain visible as disconnected roots, never fabricated from matching names, shared workspaces, overlapping timestamps, or copied fork headers.
+- **Direct vs inclusive cost**: each deduplicated session's usage is counted once as its own cost. A task's inclusive cost is the sum of direct costs of its node and descendants. Summing every node's inclusive cost would double-count, so the UI aggregates only root inclusive totals. Unknown model rates remain clearly marked; these are API-equivalent costs, not subscription billing.
+- **Parallel timeline**: `task_started` to `task_complete` / `turn_aborted` markers define observed turn intervals. Open turns are separately marked; logs without markers display token-event timestamp samples only, not a misleading continuous busy span. Verified peak concurrency uses fully closed intervals only. No claim is made about exact API request latency.
+- **Observed delegations**: separately list `spawn_agent` task names and invocation/acknowledgement timestamps even if child logs are unavailable. The tool acknowledgement is not task completion, and task names alone cannot establish a priced child relationship.
+- **Task CSV**: exports root ID, parent ID, depth, role, direct and inclusive token/cost amounts, and missing-price flags.
+- **Index migration**: the local metadata index upgrades to **v4**, triggering a one-time full rescan of existing logs after upgrading; subsequent scans stay incremental. No raw conversation content or tool output is persisted. With `--hide-titles`, task path and agent nickname are suppressed too.
+
+**Limitations:** older/incomplete Codex logs may not contain parent IDs or turn markers. Natural-language task assignments and `spawn_agent` calls do not always expose a stable child thread ID; v0.9 attributes costs to verified **thread subtrees**, and does not guess per-prompt usage. Very long timelines may sample displayed intervals without changing full token/cost totals.
 
 ## v0.8.0: Appearance presets, colors, ambient backgrounds, and glass materials
 
@@ -335,14 +349,15 @@ Stop the app, run `git pull origin main`, and start it again. ZIP users can down
 
 ## Roadmap / Known limitations
 
-- [ ] Compressed `.jsonl.zst` support
-- [ ] Parent/child agent attribution
+- [x] Compressed `.jsonl.zst` support
+- [x] Explicit parent/child Agent trees and subtree cost attribution
+- [ ] Proven, per-spawn tool-call/worded-task attribution when child metadata is absent
 - [ ] Further hardening of indexing under concurrent log writes
 - [ ] Better pricing provenance/version tracking
 - [ ] Signed Windows native installer
 - [ ] Optional dark theme and localization
 
-The project is at **v0.8.0 (early release)**. It should not be treated as a financial accounting system or a definitive subscription usage record.
+The project is at **v0.9.0 (early release)**. It should not be treated as a financial accounting system or a definitive subscription usage record.
 
 ## Contributing, license, credits
 

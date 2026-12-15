@@ -2,6 +2,23 @@
 
 All notable changes are documented here. Versions follow the version in `package.json`.
 
+## [0.9.0] — 2026-12-15
+
+### Added / 新增
+
+- Verified parent-child Agent lineage using Codex `session_meta.source.subagent.thread_spawn.parent_thread_id`, including nested agents, missing-parent diagnostics and cycle rejection.
+- Separate **direct session costs** and **inclusive descendant task costs**, following the same active time, project, model and pricing filters without double-counting.
+- Multi-lane Agent Gantt chart using recorded task-start/finish turn intervals; open turns and timestamp-only fallbacks are visually distinct; verified peak concurrency uses closed turns.
+- Observed `spawn_agent` delegation names/times are shown independently when child thread IDs are unavailable; no speculative costs are assigned.
+- Task attribution CSV with parent/root IDs, depths, usage, known-price subtotal and missing-price indicators.
+- Privacy-safe extraction of role, agent path and nickname (suppress user-supplied task labels when `--hide-titles` is enabled).
+
+### Compatibility / 兼容与限制
+
+- Usage index bumped from v3 to **v4**: first launch requires a one-time full local JSONL rescan.
+- No weak inference from copied fork headers, workspace names or overlapping timestamps. Missing parent/thread metadata stays explicitly unresolved.
+- Task lineage does not imply exact API wall-clock latency; incomplete event logs are marked as such.
+
 ## [0.8.0] — 2026-12-14
 
 ### Added / 新增

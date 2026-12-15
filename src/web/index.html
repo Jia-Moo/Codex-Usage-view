@@ -9,7 +9,9 @@
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/design.css">
   <link rel="stylesheet" href="/appearance.css">
+  <link rel="stylesheet" href="/agents.css">
   <script src="/appearance.js"></script>
+  <script src="/agents.js" defer></script>
   <script src="/app.js" type="module" defer></script>
 </head>
 <body>
@@ -30,6 +32,7 @@
         <button class="nav-item" data-page="projects"><span class="nav-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/></svg></span>项目分析</button>
         <button class="nav-item" data-page="models"><span class="nav-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9zM9 1v4m6-4v4M9 19v4m6-4v4M1 9h4M1 15h4m14-6h4m-4 6h4"/></svg></span>模型分析</button>
         <button class="nav-item" data-page="sessions"><span class="nav-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 5h14M7 12h14M7 19h14"/><circle cx="3" cy="5" r="1" fill="currentColor"/><circle cx="3" cy="12" r="1" fill="currentColor"/><circle cx="3" cy="19" r="1" fill="currentColor"/></svg></span>会话明细</button>
+        <button class="nav-item" data-page="agents"><span class="nav-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M12 6v5M5 16v-5h14v5"/></svg></span>Agent 分析</button>
         <button class="nav-item" data-page="pricing"><span class="nav-glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2v20M17 6.4C16 5.5 14.3 5 12 5c-3 0-5 1.5-5 4 0 5 10 2 10 7 0 2.5-2 4-5 4-2.3 0-4.3-.7-5.5-2"/></svg></span>API 价格</button>
         <button class="nav-item appearance-nav" id="open-appearance" type="button" aria-haspopup="dialog" aria-controls="appearance-dialog">
           <span class="nav-glyph"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/></svg></span>外观设置
@@ -38,7 +41,7 @@
       <div class="sidebar-foot">
         <div class="private-note"><span class="status-led"></span> 本机运行</div>
         <p>数据仅在此设备处理</p>
-        <small>v0.8.0</small>
+        <small>v0.9.0</small>
       </div>
     </aside>
     <main class="main">

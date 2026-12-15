@@ -156,5 +156,5 @@ test("v2 cache with corrupted identities is rejected rather than imported into v
     assert.equal(current.sessions.length, 1);
     assert.equal(current.sessions[0].id, fork);
     assert.equal(current.currentTotalTokens, 110);
-    assert.equal(JSON.parse(await readFile(indexFile, "utf8")).version, 3);
+    assert.equal(JSON.parse(await readFile(indexFile, "utf8")).version, 4);
   }));

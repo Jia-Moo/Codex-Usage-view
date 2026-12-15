@@ -7,6 +7,7 @@ import { constants as fsConstants } from "node:fs";
 import { createHash } from "node:crypto";
 import { basename, join, resolve } from "node:path";
 import { readJsonl } from "./jsonl-reader.mjs";
+import { agentFromSource, beginTurn, finishTurn, deriveActivity, delegationFromCall, mergeDelegations } from "./agent-trace.mjs";
 import { defaultIndexFile, fingerprint, loadIndex, saveIndex } from "./usage-index.mjs";
 
 const METRICS = ["input", "cached", "output", "reasoning"];
@@ -62,12 +63,12 @@ function responseUserTitle(payload) {
 function freshSession(filePath) {
   return {
     id: sessionIdFromFile(filePath), file: filePath, projectPath: "", project: "未知项目",
-    title: "", started: null, lastSeen: null, turns: 0, source: "",
-    buckets: [], hours: [], _events: [], usage: ZERO(), warnings: 0,
+    title: "", started: null, lastSeen: null, turns: 0, source: "", agent: null,
+    buckets: [], hours: [], _events: [], _turnSpans: [], _delegations: [], usage: ZERO(), warnings: 0,
     _checkpoint: {
       cursor: 0, previous: null, activeModel: "未知模型", firstTimestamp: null,
       lastTimestamp: null, eventUsers: 0, responseUsers: 0, titleFromUser: false,
-      identityLocked: false, copiedParentIds: [],
+      identityLocked: false, copiedParentIds: [], activeTurn: null,
     },
   };
 }
@@ -81,6 +82,9 @@ export async function parseSession(filePath, { showTitles = false, maxLineBytes 
   const buckets = new Map((session.buckets || []).map(b => [JSON.stringify([b.model, b.date]), b]));
   const hours = new Map((session.hours || []).map(b => [JSON.stringify([b.model, b.date, b.hour]), b]));
   const usageEvents = session._events || [];
+  const turnSpans = session._turnSpans || [];
+  const delegations = session._delegations || [];
+  const delegationByCall = new Map(delegations.map(entry => [entry.callId, entry]));
   const result = await readJsonl(filePath, {
     start: checkpoint.cursor, compressed: filePath.endsWith(".jsonl.zst"), maxLineBytes,
     onRecord(evt) {
@@ -101,7 +105,8 @@ export async function parseSession(filePath, { showTitles = false, maxLineBytes 
           if (typeof p.id === "string" && p.id.length <= 128) session.id = p.id;
           if (typeof p.cwd === "string") session.projectPath = p.cwd;
           session.started = iso(p.timestamp) || session.started;
-          session.source = typeof p.source === "string" ? p.source : session.source;
+          session.source = typeof p.source === "string" ? p.source : (p.source?.subagent || p.source?.subAgent ? "subagent" : session.source);
+          session.agent = agentFromSource(p.source, { showTitles });
         } else if (typeof p.id === "string" && p.id !== session.id &&
                    !checkpoint.copiedParentIds.includes(p.id) &&
                    checkpoint.copiedParentIds.length < 8) {
@@ -114,6 +119,17 @@ export async function parseSession(filePath, { showTitles = false, maxLineBytes 
         if (typeof p.cwd === "string" && p.cwd) session.projectPath = p.cwd;
         return;
       }
+      if (evt.type === "response_item" && (p.type === "function_call" || p.type === "custom_tool_call")) {
+        const task = delegationFromCall(p, stamp, showTitles);
+        if (task && !delegationByCall.has(task.callId)) {
+          delegations.push(task);
+          delegationByCall.set(task.callId, task);
+        }
+      }
+      if (evt.type === "response_item" && (p.type === "function_call_output" || p.type === "custom_tool_call_output") && stamp) {
+        const task = delegationByCall.get(p.call_id);
+        if (task) task.acknowledgedAt = stamp;
+      }
       if (evt.type === "response_item" && p.type === "message" && p.role === "user") {
         checkpoint.responseUsers++;
         if (showTitles && !checkpoint.titleFromUser) {
@@ -123,6 +139,11 @@ export async function parseSession(filePath, { showTitles = false, maxLineBytes 
         return;
       }
       if (evt.type !== "event_msg") return;
+      if (p.type === "task_started") { beginTurn(checkpoint, stamp); return; }
+      if (p.type === "task_complete" || p.type === "turn_aborted") {
+        finishTurn(checkpoint, turnSpans, stamp);
+        return;
+      }
       if (p.type === "user_message") {
         checkpoint.eventUsers++;
         if (showTitles && !checkpoint.titleFromUser) {
@@ -181,6 +202,8 @@ export async function parseSession(filePath, { showTitles = false, maxLineBytes 
   session.hours = [...hours.values()].sort((a, b) =>
     a.date.localeCompare(b.date) || a.hour - b.hour || a.model.localeCompare(b.model));
   session._events = usageEvents;
+  session._turnSpans = turnSpans;
+  session._delegations = delegations;
   session.usage = session.buckets.reduce((sum, b) => addUsage(sum, b.usage), ZERO());
   session._lineWarnings = result.skippedLongLines;
   return session;
@@ -236,6 +259,7 @@ function mergeSessionSources(id, entries, warnings, { diagnose = true, onAccepte
     (b.mtime || 0) - (a.mtime || 0));
   const winner = sources[0];
   const accepted = [];
+  const metadataSources = [];
   const signatureSet = new Set();
   const selectedEvents = [];
   let duplicateEvents = 0, conflictingSources = 0;
@@ -247,7 +271,7 @@ function mergeSessionSources(id, entries, warnings, { diagnose = true, onAccepte
       }
       // A single old summary without fingerprints may still be displayed,
       // but cannot be added to another summary without overcounting.
-      if (!accepted.length) accepted.push(candidate);
+      if (!accepted.length) { accepted.push(candidate); metadataSources.push(candidate); }
       continue;
     }
     const range = sourceRange(candidate);
@@ -278,6 +302,9 @@ function mergeSessionSources(id, entries, warnings, { diagnose = true, onAccepte
         id.slice(0, 8) + "（请检查日志分段与累计计数）");
       continue;
     }
+    // A duplicate rollout may still contain useful thread/turn/spawn metadata.
+    // Only data sources without usage-event conflicts are eligible.
+    metadataSources.push(candidate);
     let newEvents = 0;
     for (const event of events) {
       if (signatureSet.has(event.signature)) { duplicateEvents++; continue; }
@@ -319,6 +346,22 @@ function mergeSessionSources(id, entries, warnings, { diagnose = true, onAccepte
   result.segmentsMerged = Math.max(0, accepted.length - 1);
   result.duplicateEventsRemoved = duplicateEvents;
   result.conflictingSources = conflictingSources;
+  const attributedParents = new Set(metadataSources.map(entry => entry.agent?.parentId).filter(Boolean));
+  if (attributedParents.size > 1) {
+    if (diagnose) warnings.push("同一会话的 Agent 父 ID 冲突，未归属成本：" + id.slice(0, 8));
+    result.agent = null;
+  } else {
+    result.agent = metadataSources.find(entry => entry.agent?.parentId)?.agent || result.agent || null;
+  }
+  const activity = deriveActivity(metadataSources.length ? metadataSources : [winner], selectedEvents);
+  result.activity = activity.activity;
+  result.activityPartial = activity.activityPartial;
+  result.activitySource = activity.activitySource;
+  const delegation = mergeDelegations(metadataSources.length ? metadataSources : [winner]);
+  result.delegations = delegation.delegations;
+  result.delegationPartial = delegation.delegationPartial;
+  delete result._delegations;
+  delete result._turnSpans;
   delete result._events; // Never send or retain event fingerprints in the UI summary.
   // Successful reconciliation is normal behavior, not a warning.
   // Its result remains available through segmentsMerged / mergedSegments.
@@ -633,7 +676,11 @@ export function priceReport(snapshot, prices) {
   const sessions = snapshot.sessions.map(entry => ({
     id: entry.id, title: entry.title, projectPath: entry.projectPath, project: entry.project,
     started: entry.started, lastSeen: entry.lastSeen, turns: entry.turns,
-    source: entry.source, usage: entry.usage, warnings: entry.warnings,
+    source: entry.source, agent: entry.agent || null,
+    activity: entry.activity || [], activityPartial: !!entry.activityPartial,
+    activitySource: entry.activitySource || "token",
+    delegations: entry.delegations || [], delegationPartial: !!entry.delegationPartial,
+    usage: entry.usage, warnings: entry.warnings,
     historical: !!entry._historical,
     sourceFiles: entry.sourceFiles || 1,
     segmentsMerged: entry.segmentsMerged || 0,

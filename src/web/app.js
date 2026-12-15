@@ -1,7 +1,7 @@
 const token = document.querySelector('meta[name="local-token"]').content;
 const $ = id => document.getElementById(id);
-const state = { report: null, prices: null, page: "overview", days: "30", customStart: "", customEnd: "", singleDate: "", project: "all", model: "all", search: "", projectDetail: null, advancedFiltersOpen: false, modelColors: new Map(), trendData: null, trendActiveModel: null, activeTrendTarget: null, pinnedTrendElement: null, trendScrollKey: null, loading: false };
-const heading = { overview: "使用概览", projects: "项目分析", models: "模型分析", sessions: "会话明细", pricing: "API 价格" };
+const state = { report: null, prices: null, page: "overview", days: "30", customStart: "", customEnd: "", singleDate: "", project: "all", model: "all", search: "", projectDetail: null, agentRootId: null, advancedFiltersOpen: false, modelColors: new Map(), trendData: null, trendActiveModel: null, activeTrendTarget: null, pinnedTrendElement: null, trendScrollKey: null, loading: false };
+const heading = { overview: "使用概览", projects: "项目分析", models: "模型分析", sessions: "会话明细", agents: "Agent 分析", pricing: "API 价格" };
 const fields = ["input", "cached", "output", "reasoning"];
 
 function escapeHTML(value) {
@@ -724,6 +724,12 @@ function renderSessionTable(rows, limit = Infinity) {
   }).join("");
   return section(limit === Infinity ? "单独会话" : "最近会话", "点击任何一行查看按模型、日期拆分的用量及成本", table([{ text: "会话" }, { text: "消息轮次", right: true }, ...defaultColumns().slice(1)], body));
 }
+function renderAgents(rows) {
+  if (!window.CodexAgents) return '<section class="panel"><h2>Agent 分析不可用</h2><p>请重新加载本地页面以载入 Agent 分析模块。</p></section>';
+  const graph = window.CodexAgents.analyze(state.report?.sessions || [], rows, dateBounds());
+  state.agentGraph = graph;
+  return window.CodexAgents.render(graph, { rootId: state.agentRootId });
+}
 function renderPricing(rows) {
   const models = [...new Set((state.report?.sessions || []).flatMap(s => s.buckets.map(b => b.model)))].sort();
   const rates = state.prices?.models || {};
@@ -829,6 +835,7 @@ function render() {
   else if (state.page === "projects") html = state.projectDetail ? renderProjectDetail(rows) : renderProjectTable(rows) + renderDateTable(rows);
   else if (state.page === "models") html = renderModelTable(rows) + renderDateTable(rows);
   else if (state.page === "sessions") html = renderSessionTable(rows);
+  else if (state.page === "agents") html = renderAgents(rows);
   else html = renderPricing(rows);
   const bounds = dateBounds();
   const showEmptySingleDay = state.page === "overview" && !bounds.invalid &&
@@ -887,6 +894,20 @@ function excelSafe(s) {
   return /^[\s]*[=+\-@\t\r]/.test(value) ? "'" + value : value;
 }
 function csvValue(s) { return '"' + excelSafe(s).replaceAll('"', '""') + '"'; }
+function downloadAgentCSV() {
+  if (!window.CodexAgents) return;
+  const graph = window.CodexAgents.analyze(state.report?.sessions || [], filtered(), dateBounds());
+  if (dateBounds().invalid) return;
+  const lines = window.CodexAgents.taskCSVRows(graph);
+  const csv = "\ufeff" + lines.map(line => line.map(csvValue).join(",")).join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const element = document.createElement("a");
+  element.href = url;
+  element.download = "codex-agent-tasks-" + localDate(new Date()) + ".csv";
+  element.click();
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+}
 function downloadCSV() {
   const rows = filtered();
   const header = ["会话 ID", "会话标题", "项目", "项目路径", "模型", "日期", "输入 Token", "缓存输入", "非缓存输入", "输出 Token", "其中推理输出", "缓存命中率", "API 等效成本 USD", "缓存节省 USD", "价格已知"];
@@ -980,7 +1001,20 @@ $("content").addEventListener("focusout", event => {
 document.addEventListener("keydown", event => {
   if (event.key === "Escape") hideTrendTooltip({ force: true });
 });
+$("content").addEventListener("change", e => {
+  if (e.target.id === "agent-root-select") {
+    state.agentRootId = e.target.value;
+    render();
+  }
+});
 $("content").addEventListener("click", e => {
+  const agentRoot = e.target.closest("[data-agent-root]");
+  if (agentRoot) {
+    state.agentRootId = agentRoot.dataset.agentRoot;
+    render();
+    return;
+  }
+  if (e.target.closest("[data-agent-export]")) { downloadAgentCSV(); return; }
   const pageLink = e.target.closest("[data-page-open]");
   if (pageLink) {
     state.page = pageLink.dataset.pageOpen;

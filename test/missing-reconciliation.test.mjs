@@ -24,7 +24,7 @@ async function sandbox(fn) {
   const root = await mkdtemp(join(tmpdir(), "cuv-missing-reconcile-"));
   await mkdir(join(root, "sessions"));
   await mkdir(join(root, "archived_sessions"));
-  const indexFile = join(root, "usage-index-v3.json");
+  const indexFile = join(root, "usage-index-v4.json");
   const scan = (extra = {}) => scanCodex(root, { indexFile, ...extra });
   try { await fn({ root, indexFile, scan }); }
   finally { await rm(root, { recursive: true, force: true }); }

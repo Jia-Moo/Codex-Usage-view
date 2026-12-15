@@ -1,9 +1,9 @@
 {
   "name": "codex-usage-view",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "private": true,
   "type": "module",
-  "description": "Local-first Codex analytics with hourly model-stacked token and API-cost trends, cache insights, and per-project/session breakdowns.",
+  "description": "Local-first Codex analytics: parent-child agent trees, task-level costs, parallel turn timelines, hourly token trends and cache insights.",
   "engines": {
     "node": ">=22.15.0"
   },
@@ -11,7 +11,7 @@
     "start": "node src/server.mjs",
     "test": "node --test",
     "start:private": "node src/server.mjs --hide-titles",
-    "check": "node --check src/server.mjs && node --check src/core.mjs && node --check src/jsonl-reader.mjs && node --check src/usage-index.mjs && node --check src/pricing.mjs && node --check src/web/app.js && node --check src/appearance-store.mjs && node --check src/web/appearance.js",
+    "check": "node --check src/server.mjs && node --check src/core.mjs && node --check src/agent-trace.mjs && node --check src/jsonl-reader.mjs && node --check src/usage-index.mjs && node --check src/pricing.mjs && node --check src/web/app.js && node --check src/appearance-store.mjs && node --check src/web/appearance.js && node --check src/web/agents.js",
     "start:drop-missing": "node src/server.mjs --drop-missing"
   },
   "license": "MIT",
